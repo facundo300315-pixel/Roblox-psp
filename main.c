@@ -22,7 +22,7 @@ typedef struct { float x, y, z, w, h, d; unsigned int color; } Block; /* x,z cen
 
 enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA };
 
-typedef struct { float x, y, z, face; int hp, cool; } Actor;
+typedef struct { float x, y, z, face; int hp, cool, fase; } Actor;
 
 static const unsigned int colores[8] = {
     RGB(20,100,200), RGB(200,40,40), RGB(40,40,40), RGB(150,60,180),
@@ -37,7 +37,7 @@ static float px, py, pz, vy, face, camYaw, camPitch = 0.45f, camDist = 9;
 static int ground, scene = MENU, wins, sel, letra;
 static Actor bot[10];
 static float mx[8], my[8], mz[8], maq[4];
-static int timer, hp, puntos, swing, paso, horno, torreMia, torreRival, inv;
+static int timer, hp, puntos, swing, paso, horno, torreMia, torre[3], inv, ayuda;
 static char msg[64] = "Bienvenido a RoPSP";
 
 static void save(void)
@@ -55,26 +55,60 @@ static void load(void)
     perfil.nombre[12] = 0;
 }
 static void say(const char *t) { snprintf(msg, sizeof msg, "%s", t); }
-static void box(float x, float y, float z, float w, float h, float d, unsigned int c)
+typedef struct { float u, v; unsigned int color; float x, y, z; } TVertex;
+static unsigned int __attribute__((aligned(16))) tex[32*32];
+
+static void crear_textura(void)   /* studs clasicos */
 {
-    static const unsigned char idx[36] = {
-        0,1,2, 2,1,3,  4,6,5, 5,6,7,  0,4,1, 1,4,5,
-        2,3,6, 6,3,7,  0,2,4, 4,2,6,  1,5,3, 3,5,7 };
-    static const int shade[6] = {200, 200, 130, 255, 170, 170}; /* luz falsa por cara */
-    Vertex *v = (Vertex*)sceGuGetMemory(36 * sizeof(Vertex));
-    int i;
-    for (i = 0; i < 36; i++) {
-        int k = idx[i], s = shade[i/6];
-        unsigned int r = (c & 255)*s/255, g = ((c>>8)&255)*s/255, b = ((c>>16)&255)*s/255;
-        v[i].color = RGB(r,g,b);
-        v[i].x = x + ((k&1) ? w/2 : -w/2);
-        v[i].y = y + ((k&2) ? h : 0);
-        v[i].z = z + ((k&4) ? d/2 : -d/2);
-    }
-    sceGumDrawArray(GU_TRIANGLES,
-        GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, 36, 0, v);
+    int i, j;
+    for (j = 0; j < 32; j++)
+        for (i = 0; i < 32; i++) {
+            int dx = i - 16, dy = j - 16, d = dx*dx + dy*dy, c = 232;
+            if (d < 90) c = (dx + dy < 0) ? 255 : 215;
+            else if (d < 130) c = (dx + dy < 0) ? 250 : 170;
+            if (i < 3 && j < 3) c = 255;           /* zona lisa para personajes */
+            tex[j*32+i] = RGB(c,c,c);
+        }
+    sceKernelDcacheWritebackAll();
 }
 
+static void caja(float x, float y, float z, float w, float h, float d, unsigned int c, int studs)
+{
+    /* cada cara: esquina, eje U, eje V (en fracciones del tamano) */
+    static const signed char cara[6][9] = {
+        {0,0,0, 1,0,0, 0,1,0}, {0,0,1, 1,0,0, 0,1,0}, {0,0,0, 1,0,0, 0,0,1},
+        {0,1,0, 1,0,0, 0,0,1}, {0,0,0, 0,0,1, 0,1,0}, {1,0,0, 0,0,1, 0,1,0} };
+    static const int luz[6] = {200, 200, 130, 255, 170, 170};
+    float o[3] = { x - w/2, y, z - d/2 }, t[3] = { w, h, d };
+    int f, a, b, k, e;
+    for (f = 0; f < 6; f++) {
+        const signed char *q = cara[f];
+        float lu = q[3]*w + q[4]*h + q[5]*d, lv = q[6]*w + q[7]*h + q[8]*d;
+        int nu = (int)ceilf(lu/4), nv = (int)ceilf(lv/4), s = luz[f], n = 0;
+        unsigned int col = RGB((c&255)*s/255, ((c>>8)&255)*s/255, ((c>>16)&255)*s/255);
+        TVertex *v;
+        if (nu < 1) nu = 1;
+        if (nv < 1) nv = 1;
+        v = (TVertex*)sceGuGetMemory(nu*nv*6*sizeof(TVertex));
+        for (a = 0; a < nu; a++)
+            for (b = 0; b < nv; b++)
+                for (k = 0; k < 6; k++, n++) {
+                    static const char cu[6] = {0,1,0,0,1,1}, cv[6] = {0,0,1,1,0,1};
+                    float fu = (float)(a + cu[k])/nu, fv = (float)(b + cv[k])/nv, p[3];
+                    for (e = 0; e < 3; e++)
+                        p[e] = o[e] + t[e]*(q[e] + q[3+e]*fu + q[6+e]*fv);
+                    v[n].u = studs ? fu*lu : 0.03f;
+                    v[n].v = studs ? fv*lv : 0.03f;
+                    v[n].color = col; v[n].x = p[0]; v[n].y = p[1]; v[n].z = p[2];
+                }
+        sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 |
+                        GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
+    }
+}
+static void box(float x, float y, float z, float w, float h, float d, unsigned int c)
+{
+    caja(x, y, z, w, h, d, c, 0);
+}
 
 static void avatar(float x, float y, float z, float a, unsigned int camisa,
                    unsigned int pant, unsigned int piel, int gorra, int sword)
@@ -122,7 +156,14 @@ static const Block m_obby[] = {
     {8,6,2, 4,1,4, RGB(255,215,0)} };
 static const Block m_isla[] = { {0,-1,0, 20,1,20, RGB(120,110,100)} };
 static const Block m_torres[] = {
-    {0,-1,0, 16,1,44, RGB(90,160,80)}, {0,-0.98f,0, 4,1,40, RGB(170,140,100)} };
+    {0,-1,0, 4,1,4, RGB(245,245,245)},
+    {0,-1,-9, 4,1,14, RGB(40,110,220)},  {0,-1,9, 4,1,14, RGB(220,50,40)},
+    {-9,-1,0, 14,1,4, RGB(245,200,30)},  {9,-1,0, 14,1,4, RGB(60,170,60)},
+    {0,-1,-20, 8,1,8, RGB(30,90,200)},   {0,-1,20, 8,1,8, RGB(200,40,35)},
+    {-20,-1,0, 8,1,8, RGB(230,180,20)},  {20,-1,0, 8,1,8, RGB(40,140,45)} };
+/* orden: amarillo, rojo, verde (rivales) y azul (tu equipo) */
+static const float ptor[4][2] = { {-20,0}, {0,20}, {20,0}, {0,-20} };
+static const unsigned int ctor[4] = { RGB(245,200,30), RGB(220,50,40), RGB(60,170,60), RGB(40,110,220) };
 static const Block m_pizza[] = {
     {0,-1,0, 22,1,18, RGB(200,180,150)},  {0,0,9, 22,5,1, RGB(180,70,60)} };
 static const Block m_alturas[] = {
@@ -158,6 +199,7 @@ static void go(int s)
 {
     int i;
     scene = s; sel = 0;
+    ayuda = s > LOBBY;
     px = py = pz = vy = face = camYaw = 0; camPitch = 0.45f; camDist = 9;
     swing = paso = horno = puntos = inv = 0; timer = 0;
     memset(bot, 0, sizeof bot);
@@ -165,8 +207,9 @@ static void go(int s)
     if (s == OBBY) say("Llega al bloque dorado");
     if (s == DESASTRE) { say("Sobrevive a los meteoritos"); timer = 30*60;
         for (i = 0; i < 8; i++) meteor(i); }
-    if (s == TORRES) { say("Destruye la torre roja con CUADRADO");
-        pz = -12; torreMia = torreRival = 20; }
+    if (s == TORRES) { say("Destruye las 3 torres rivales");
+        pz = -16; camDist = 13; torreMia = 20;
+        for (i = 0; i < 3; i++) torre[i] = 8; }
     if (s == PIZZA) { say("Entrega 5 pizzas. CUADRADO: usar"); timer = 120*60; }
     if (s == ESPADAS) { say("Consigue 10 KOs. CUADRADO: atacar"); pz = -6; hp = 100;
         for (i = 0; i < 4; i++) { bot[i].hp = 3; bot[i].x = -6 + i*4; bot[i].z = 6; } }
@@ -204,20 +247,25 @@ static float suelo(float x, float z)
 
 static void torres(int golpe)
 {
-    int i;
+    int i, j, t, pegado = 0;
     timer++;
-    if (timer % 240 == 1)   /* soldado rival (0-4) */
-        for (i = 0; i < 5; i++) if (!bot[i].hp) {
-            bot[i] = (Actor){ (float)(rand()%5 - 2), 0, 17, 0, 2, 0 }; break; }
-    if (timer % 300 == 150) /* soldado aliado (5-9) */
-        for (i = 5; i < 10; i++) if (!bot[i].hp) {
-            bot[i] = (Actor){ (float)(rand()%5 - 2), 0, -17, 0, 2, 0 }; break; }
+    if (timer % 200 == 1) {            /* soldado rival: indices 0-5 */
+        t = (timer/200) % 3;
+        for (i = 0; i < 6; i++) if (!bot[i].hp && torre[t] > 0) {
+            bot[i] = (Actor){ ptor[t][0]*0.85f, 0, ptor[t][1]*0.85f, 0, 2, 0, t*4 }; break; }
+    }
+    if (timer % 300 == 150)            /* aliado: indices 6-9 */
+        for (i = 6; i < 10; i++) if (!bot[i].hp) {
+            t = rand()%3;
+            for (j = 0; j < 3 && torre[t] <= 0; j++) t = (t+1)%3;
+            bot[i] = (Actor){ 0, 0, -17, 0, 2, 0, t*4 }; break; }
     for (i = 0; i < 10; i++) {
-        int rival = i < 5, j, peleando = 0;
+        int rival = i < 6, peleando = 0, destino;
         Actor *a = &bot[i];
+        float tx = 0, tz = 0;
         if (!a->hp) continue;
         if (a->cool) a->cool--;
-        for (j = rival ? 5 : 0; j < (rival ? 10 : 5); j++)
+        for (j = rival ? 6 : 0; j < (rival ? 10 : 6); j++)
             if (bot[j].hp && dist2(a->x, a->z, bot[j].x, bot[j].z) < 1.3f) {
                 peleando = 1;
                 if (!a->cool) { bot[j].hp--; a->cool = 60; }
@@ -225,12 +273,25 @@ static void torres(int golpe)
             }
         if (rival && golpe && dist2(px, pz, a->x, a->z) < 2.2f) a->hp = 0;
         if (!a->hp || peleando) continue;
-        seguir(a, 0, rival ? -18 : 18, 0.035f);
-        if (rival && a->z < -16) { torreMia--; a->hp = 0; }
-        if (!rival && a->z > 16) { torreRival--; a->hp = 0; }
+        destino = rival ? 3 : a->fase/4;
+        if (a->fase % 4) { tx = ptor[destino][0]; tz = ptor[destino][1]; }
+        else if (dist2(a->x, a->z, 0, 0) < 0.5f) a->fase++;   /* cruzo el centro */
+        seguir(a, tx, tz, 0.04f);
+        if ((a->fase % 4) && dist2(a->x, a->z, tx, tz) < 3) {
+            if (rival) torreMia--; else torre[destino]--;
+            a->hp = 0;
+        }
     }
-    if (golpe && dist2(px, pz, 0, 18) < 4) torreRival--;
-    if (torreRival <= 0) fin(1, "Victoria! Torre destruida");
+    for (t = 0; t < 3; t++)
+        if (golpe && !pegado && torre[t] > 0 && dist2(px, pz, ptor[t][0], ptor[t][1]) < 3.8f) {
+            torre[t]--; pegado = 1; say("Golpeaste la torre!"); }
+    for (t = 0; t < 4; t++) {          /* la columna central es solida */
+        float d = dist2(px, pz, ptor[t][0], ptor[t][1]);
+        if (d < 2.2f && d > 0.01f) {
+            px = ptor[t][0] + (px - ptor[t][0])*2.2f/d;
+            pz = ptor[t][1] + (pz - ptor[t][1])*2.2f/d; }
+    }
+    if (torre[0] <= 0 && torre[1] <= 0 && torre[2] <= 0) fin(1, "Victoria! Ganaste la guerra");
     else if (torreMia <= 0) fin(0, "Cayo tu torre");
 }
 
@@ -351,6 +412,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
 
     if (scene < LOBBY) { menus(pressed); return; }
     if (pressed & PSP_CTRL_START) { go(MENU); say("Elige un juego"); return; }
+    if (ayuda) { if (pressed & PSP_CTRL_CROSS) ayuda = 0; return; }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
     if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
@@ -390,6 +452,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (py < -10) {
         if (scene == ESPADAS) { hp -= 25; px = pz = vy = 0; py = 4; }
         else if (scene == OBBY || scene == LOBBY) { px = py = pz = vy = 0; say("Te caiste"); }
+        else if (scene == TORRES) { px = vy = 0; pz = -16; py = 2; say("Te caiste al vacio"); }
         else { px = py = pz = vy = 0; }
     }
 
@@ -429,8 +492,10 @@ static void rect(int x, int y, int w, int h, unsigned int c)
     v[0].color = c; v[0].x = x; v[0].y = y; v[0].z = 0;
     v[1].color = c; v[1].x = x+w; v[1].y = y+h; v[1].z = 0;
     sceGuDisable(GU_DEPTH_TEST);
+    sceGuDisable(GU_TEXTURE_2D);
     sceGuDrawArray(GU_SPRITES, GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_2D, 2, 0, v);
     sceGuEnable(GU_DEPTH_TEST);
+    sceGuEnable(GU_TEXTURE_2D);
 }
 
 static void camara(float x, float y, float z, float yaw, float pitch, float d)
@@ -471,7 +536,7 @@ static void draw(void)
     camara(px, py, pz, camYaw, camPitch, camDist);
     map = mapa(&n);
     for (i = 0; i < n; i++)
-        box(map[i].x, map[i].y, map[i].z, map[i].w, map[i].h, map[i].d, map[i].color);
+        caja(map[i].x, map[i].y, map[i].z, map[i].w, map[i].h, map[i].d, map[i].color, 1);
 
     if (scene == DESASTRE)
         for (i = 0; i < 8; i++) {
@@ -479,10 +544,21 @@ static void draw(void)
             box(mx[i], 0.02f, mz[i], 1.2f,0.02f,1.2f, RGB(40,40,40));
         }
     if (scene == TORRES) {
-        box(0,0,-19, 4,7,3, RGB(40,90,210)); box(0,7,-19, 5,1,4, RGB(230,230,230));
-        box(0,0, 19, 4,7,3, RGB(200,40,40)); box(0,7, 19, 5,1,4, RGB(230,230,230));
+        for (i = 0; i < 4; i++) {
+            float x = ptor[i][0], z = ptor[i][1];
+            unsigned int c = ctor[i];
+            int k;
+            caja(x, -13, z, 5,12,5, c, 1);                 /* base hacia abajo */
+            if (i < 3 && torre[i] <= 0) { caja(x,0,z, 3,1,3, RGB(80,80,80), 1); continue; }
+            caja(x, 0, z, 3,6,3, c, 1);
+            caja(x, 6, z, 4.5f,0.8f,4.5f, c, 1);
+            for (k = 0; k < 4; k++)                        /* almenas */
+                box(x + ((k&1) ? 1.8f : -1.8f), 6.8f, z + ((k&2) ? 1.8f : -1.8f), 0.8f,1,0.8f, c);
+            box(x, 6.8f, z, 1.6f,2,1.6f, c);
+            box(x, 8.8f, z, 0.2f,3,0.2f, RGB(60,60,60));
+        }
         for (i = 0; i < 10; i++) if (bot[i].hp)
-            avatar(bot[i].x, 0, bot[i].z, bot[i].face, i < 5 ? RGB(200,40,40) : RGB(40,90,210),
+            avatar(bot[i].x, 0, bot[i].z, bot[i].face, ctor[i < 6 ? bot[i].fase/4 : 3],
                    RGB(60,60,60), pieles[0], 1, 1);
     }
     if (scene == PIZZA) {
@@ -516,6 +592,7 @@ static void draw(void)
     }
     if (!(inv & 8))
         yo(px, py, pz, face, (scene == ESPADAS || scene == TORRES) ? (swing > 8 ? 2 : 1) : 0);
+    if (ayuda) { rect(80, 50, 320, 150, RGB(255,255,255)); rect(80, 50, 320, 8, RGB(0,85,170)); }
 }
 
 static void text(int x, int y, unsigned int c, const char *t)
@@ -524,6 +601,29 @@ static void text(int x, int y, unsigned int c, const char *t)
     pspDebugScreenSetXY(x, y);
     pspDebugScreenPrintf("%s", t);
 }
+
+/* escribe un cartel sobre un punto del mundo */
+static void cartel(float x, float y, float z, const char *t)
+{
+    float fx = sinf(camYaw)*cosf(camPitch), fy = -sinf(camPitch), fz = cosf(camYaw)*cosf(camPitch);
+    float dx = x - (px - fx*camDist), dy = y - (py + 1.5f - fy*camDist), dz = z - (pz - fz*camDist);
+    float rx = -cosf(camYaw), rz = sinf(camYaw);
+    float ux = -rz*fy, uy = rz*fx - rx*fz, uz = rx*fy;
+    float prof = dx*fx + dy*fy + dz*fz;
+    int col, fila, n = strlen(t);
+    if (prof < 1) return;
+    col = (int)((240 + (dx*rx + dz*rz)*235.6f/prof)/8) - n/2;
+    fila = (int)((136 - (dx*ux + dy*uy + dz*uz)*235.6f/prof)/8);
+    if (col >= 0 && col + n < 59 && fila > 3 && fila < 31) text(col, fila, RGB(255,255,255), t);
+}
+
+static const char *guia[6][4] = {
+  { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
+  { "DESASTRES NATURALES", "Caen meteoritos. Las sombras", "avisan donde van a caer.", "Sobrevive 30 segundos." },
+  { "GUERRA DE TORRES", "Eres el equipo AZUL. Cruza los", "puentes y golpea (CUADRADO) las", "otras 3 torres. Cuida la tuya." },
+  { "PIZZERIA", "CUADRADO en cada puesto: Masa,", "Salsa, Queso, Horno (espera),", "Horno otra vez y Cliente. x5" },
+  { "SWORD FIGHT ON THE HEIGHTS", "Ataca con CUADRADO. Sube a las", "plataformas. Consigue 10 KOs.", "No te quedes sin vida." },
+  { "FABRICA DE MONSTRUOS", "Manten CUADRADO junto a las 4", "maquinas. Huye de los monstruos", "y vuelve al centro dorado." } };
 
 static void hud(void)
 {
@@ -555,17 +655,40 @@ static void hud(void)
         }
         return;
     }
-    snprintf(t, sizeof t, "%s | %s", perfil.nombre, msg);
+    if (ayuda) {
+        for (i = 0; i < 4; i++) text(12, 8 + i*3, negro, guia[scene - OBBY][i]);
+        text(12, 21, negro, "Stick: moverte  X: saltar");
+        text(12, 23, RGB(170,0,0), "Pulsa X para jugar");
+        return;
+    }
+    cartel(px, py + 3.4f, pz, perfil.nombre);
+    if (scene == LOBBY)
+        for (i = 0; i < 6; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
+    if (scene == TORRES) {
+        static const char *eq[4] = { "Amarillo", "Rojo", "Verde", "Tu torre" };
+        for (i = 0; i < 4; i++) {
+            snprintf(t, sizeof t, "%s %d", eq[i], i < 3 ? (torre[i] > 0 ? torre[i] : 0) : torreMia);
+            cartel(ptor[i][0], 12.5f, ptor[i][1], t);
+        }
+    }
+    if (scene == PIZZA) {
+        static const char *e[5] = { "Masa", "Salsa", "Queso", "Horno", "Cliente" };
+        for (i = 0; i < 5; i++) cartel(est[i][0], i == 4 ? 3.2f : 2, est[i][1], e[i]);
+    }
+    if (scene == FABRICA)
+        for (i = 0; i < 4; i++) cartel(pmaq[i][0], 3.5f, pmaq[i][1], maq[i] >= 1 ? "Lista" : "Maquina");
+    snprintf(t, sizeof t, "%s", msg);
     text(1, 1, blanco, t);
     t[0] = 0;
     if (scene == DESASTRE) snprintf(t, sizeof t, "Tiempo: %d", timer/60);
-    if (scene == TORRES) snprintf(t, sizeof t, "Tu torre: %d  Rival: %d", torreMia, torreRival);
+    if (scene == TORRES) snprintf(t, sizeof t, "Tu torre: %d", torreMia);
     if (scene == PIZZA) snprintf(t, sizeof t, "Pizzas: %d/5  Tiempo: %d", puntos, timer/60);
     if (scene == ESPADAS) snprintf(t, sizeof t, "Vida: %d  KOs: %d/10", hp, puntos);
     if (scene == FABRICA) snprintf(t, sizeof t, "Vidas: %d", hp);
     text(1, 2, blanco, t);
     text(1, 32, blanco, "Cruceta/L/R: camara  TRIANGULO: zoom  START: menu");
 }
+
 static int exit_cb(int a, int b, void *c) { sceKernelExitGame(); return 0; }
 static int cb_thread(SceSize args, void *argp)
 {
@@ -603,6 +726,13 @@ int main(void)
     sceGuDepthFunc(GU_GEQUAL);
     sceGuEnable(GU_CLIP_PLANES);
     sceGuShadeModel(GU_SMOOTH);
+    crear_textura();
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuTexMode(GU_PSM_8888, 0, 0, 0);
+    sceGuTexImage(0, 32, 32, 32, tex);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
+    sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+    sceGuTexWrap(GU_REPEAT, GU_REPEAT);
     sceGuFinish();
     sceGuSync(0, 0);
     sceDisplayWaitVblankStart();
