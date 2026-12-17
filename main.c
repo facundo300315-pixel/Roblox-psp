@@ -42,6 +42,8 @@ static int sel_des, sel_map, record, piso, nmaq = 4, nmon = 3, turbo, reloj;
 typedef struct { float x, z; int tipo, activo; } Objeto;
 static Objeto obj[3];
 static float anim_espada = -1;
+#define NESP 8
+static int arm_esp = 1, arm_tor = 1, en_portal;   /* armas conseguidas (bits) */
 static int timer, hp, puntos, swing, paso, horno, torreMia, torre[3], inv, ayuda;
 static char msg[64] = "Bienvenido a RoPSP";
 
@@ -1671,6 +1673,37 @@ static void dibujar_pizza(float x, float y, float z, int capas)
     if (capas > 2) comidacaja(x, y+0.26f, z, 1.0f, 0.06f, 1.0f, 2);
 }
 
+static void modelo_espada(int sword)
+{
+        static const unsigned int hoja[5] = { RGB(215,220,230), RGB(255,100,20),
+            RGB(120,220,255), RGB(160,160,180), RGB(80,220,60) };
+        int k = sword >= 10 ? sword % 10 : 0, ataca = sword == 2 || sword >= 20, j;
+        float ancho = k == 3 ? 0.36f : 0.22f, largo = k == 3 ? 2.0f : k == 2 ? 0.8f : 1.4f;
+        ScePspFVector3 mano = { 0.75f, 1.05f, 0.35f };
+        unsigned int c = hoja[k], oro = RGB(230,180,40);
+        sceGumTranslate(&mano);
+        sceGumRotateX(anim_espada >= 0 ? anim_espada : ataca ? 1.7f : 0.35f);
+        box(0,-0.32f,0, 0.16f,0.12f,0.16f, oro);                 /* pomo */
+        box(0,-0.2f,0, 0.11f,0.34f,0.11f, RGB(90,55,25));        /* mango */
+        box(0,0.14f,0, 0.62f,0.11f,0.18f, oro);                  /* guarda */
+        box(-0.33f,0.14f,0, 0.08f,0.2f,0.18f, oro);
+        box( 0.33f,0.14f,0, 0.08f,0.2f,0.18f, oro);
+        box(0,0.25f,0, ancho,largo,0.07f, c);                    /* hoja */
+        box(0,0.3f,0, 0.04f,largo*0.8f,0.09f, RGB(255,255,255)); /* brillo */
+        for (j = 0; j < 3; j++)                                  /* punta */
+            box(0,0.25f+largo+j*0.09f,0, ancho*(0.75f - j*0.25f),0.09f,0.07f, c);
+    }
+
+static void avatar_arma(float x, float y, float z, int sword)
+{
+    ScePspFVector3 pos = { x - 0.75f, y - 0.4f, z - 0.35f };
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+    sceGumTranslate(&pos);
+    modelo_espada(sword);
+    sceGumLoadIdentity();
+}
+
 static void avatar(float x, float y, float z, float a, unsigned int camisa,
                    unsigned int pant, unsigned int piel, int gorra, int sword)
 {
@@ -1697,25 +1730,7 @@ static void avatar(float x, float y, float z, float a, unsigned int camisa,
         box(0.6f,1.73f,1.15f, 0.42f,0.4f,0.15f, RGB(30,30,30));
     }
     if (sword == 4) box(0.75f,0.85f,0.4f, 0.45f,0.45f,0.45f, RGB(25,25,25));
-    if (sword == 1 || sword == 2 || sword >= 10) {
-        static const unsigned int hoja[5] = { RGB(215,220,230), RGB(255,100,20),
-            RGB(120,220,255), RGB(160,160,180), RGB(80,220,60) };
-        int k = sword >= 10 ? sword % 10 : 0, ataca = sword == 2 || sword >= 20, j;
-        float ancho = k == 3 ? 0.36f : 0.22f, largo = k == 3 ? 2.0f : k == 2 ? 0.8f : 1.4f;
-        ScePspFVector3 mano = { 0.75f, 1.05f, 0.35f };
-        unsigned int c = hoja[k], oro = RGB(230,180,40);
-        sceGumTranslate(&mano);
-        sceGumRotateX(anim_espada >= 0 ? anim_espada : ataca ? 1.7f : 0.35f);
-        box(0,-0.32f,0, 0.16f,0.12f,0.16f, oro);                 /* pomo */
-        box(0,-0.2f,0, 0.11f,0.34f,0.11f, RGB(90,55,25));        /* mango */
-        box(0,0.14f,0, 0.62f,0.11f,0.18f, oro);                  /* guarda */
-        box(-0.33f,0.14f,0, 0.08f,0.2f,0.18f, oro);
-        box( 0.33f,0.14f,0, 0.08f,0.2f,0.18f, oro);
-        box(0,0.25f,0, ancho,largo,0.07f, c);                    /* hoja */
-        box(0,0.3f,0, 0.04f,largo*0.8f,0.09f, RGB(255,255,255)); /* brillo */
-        for (j = 0; j < 3; j++)                                  /* punta */
-            box(0,0.25f+largo+j*0.09f,0, ancho*(0.75f - j*0.25f),0.09f,0.07f, c);
-    }
+    if (sword == 1 || sword == 2 || sword >= 10) modelo_espada(sword);
     sceGumLoadIdentity();
 }
 static void yo(float x, float y, float z, float a, int sword)
@@ -1783,13 +1798,16 @@ static const Block m_isla[] = { {0,-1,0, 24,1,24, RGB(215,195,120)},
     {6,0,6, 3,3,3, RGB(150,100,60)}, {3,0,6, 3,4,3, RGB(150,100,60)},
     {0,0,6, 3,5,3, RGB(150,100,60)}, {-7,0,-5, 4,3,4, RGB(160,60,50)} };
 static const Block m_torres[] = {
-    {0,-1,0, 4,1,4, RGB(245,245,245)},
-    {0,-1,-9, 4,1,14, RGB(40,110,220)},  {0,-1,9, 4,1,14, RGB(220,50,40)},
-    {-9,-1,0, 14,1,4, RGB(245,200,30)},  {9,-1,0, 14,1,4, RGB(60,170,60)},
-    {0,-1,-20, 8,1,8, RGB(30,90,200)},   {0,-1,20, 8,1,8, RGB(200,40,35)},
-    {-20,-1,0, 8,1,8, RGB(230,180,20)},  {20,-1,0, 8,1,8, RGB(40,140,45)} };
+    {0,-1,0, 6,1,6, RGB(245,245,245)},
+    {0,-1,-14.5f, 4,1,23, RGB(40,110,220)},  {0,-1,14.5f, 4,1,23, RGB(220,50,40)},
+    {-14.5f,-1,0, 23,1,4, RGB(245,200,30)},  {14.5f,-1,0, 23,1,4, RGB(60,170,60)},
+    {0,-1,-30, 8,1,8, RGB(30,90,200)},   {0,-1,30, 8,1,8, RGB(200,40,35)},
+    {-30,-1,0, 8,1,8, RGB(230,180,20)},  {30,-1,0, 8,1,8, RGB(40,140,45)},
+    /* islas: solo por portal */
+    {-18,-1,18, 7,1,7, RGB(150,110,200)}, {18,-1,18, 7,1,7, RGB(90,190,200)},
+    {18,-1,-18, 7,1,7, RGB(200,200,210)} };
 /* orden: amarillo, rojo, verde (rivales) y azul (tu equipo) */
-static const float ptor[4][2] = { {-20,0}, {0,20}, {20,0}, {0,-20} };
+static const float ptor[4][2] = { {-30,0}, {0,30}, {30,0}, {0,-30} };
 static const unsigned int ctor[4] = { RGB(245,200,30), RGB(220,50,40), RGB(60,170,60), RGB(40,110,220) };
 static const Block m_pizza[] = { {0,-1,0, 24,1,20, RGB(175,95,45)} };
 #define OSC RGB(85,35,12)
@@ -1817,9 +1835,25 @@ static const Block m_alturas[] = {
     /* escalera al sur */
     {0,0,-6, 3,0.7f,2, PISO},  {0,0.7f,-8, 3,0.7f,2, PISO},  {0,1.4f,-10, 3,0.6f,2, PISO},
     {0,-20,-14, 6,22,6, OSC},
+    /* anillo exterior: norte */
+    {-8,-0.4f,18, 10,0.4f,2, PISO},   {8,-0.4f,18, 10,0.4f,2, PISO},
+    {-16,-20,18, 6,20,6, OSC},        {16,-20,18, 6,20,6, OSC},
+    {-16,-0.4f,9, 2,0.4f,12, NAR},
+    /* escalones noreste */
+    {16,-0.2f,13.5f, 2,1,3, PISO},    {16,0.6f,10.5f, 2,1,3, PISO},
+    {16,1,7.5f, 2,1,3, PISO},         {16,1.4f,4.5f, 2,1,3, PISO},
+    /* suroeste */
+    {-16,-0.4f,-7, 2,0.4f,8, VER},    {-16,-20,-14, 6,20,6, OSC},
+    {-11.5f,-0.3f,-14, 3,1,2, PISO},  {-8.5f,0.4f,-14, 3,1,2, PISO}, {-5,1,-14, 4,1,2, PISO},
+    /* sureste */
+    {16,2,-7, 2,0.4f,8, NAR},         {16,-20,-14, 6,22.4f,6, OSC},
+    {8,1.6f,-14, 10,0.4f,2, VER},
+    /* islas lejanas: solo por portal */
+    {-32,-20,0, 9,20,9, OSC},         {32,-20,0, 9,20,9, OSC},
     /* torres altas de fondo */
-    {-18,-20,17, 3,29,3, OSC}, {18,-20,17, 3,31,3, OSC},
-    {-18,-20,-15, 3,27,3, OSC}, {11,-20,13, 2,26,2, OSC} };
+    {-27,-20,26, 3,29,3, OSC}, {27,-20,26, 3,31,3, OSC},
+    {-27,-20,-24, 3,27,3, OSC}, {27,-20,-24, 2,26,2, OSC}
+};
 static const Block m_ciudad[] = {
     {0,-1,0, 30,1,30, RGB(90,90,95)},
     {-8,0,6, 5,4,5, RGB(180,70,60)}, {8,0,6, 5,6,5, RGB(70,110,170)},
@@ -1866,6 +1900,7 @@ static void meteor(int i)
 }
 
 static void nuevo_piso(void);
+static const float cuna_go[8][2] = { {-3,3}, {3,3}, {-16,2}, {0,18}, {16,18}, {-16,-14}, {16,-14}, {-16,18} };
 static void go(int s)
 {
     int i;
@@ -1874,6 +1909,8 @@ static void go(int s)
     px = py = pz = vy = face = camYaw = 0; camPitch = 0.45f; camDist = 9;
     swing = paso = horno = puntos = inv = 0; timer = 0; arma = recarga = 0;
     memset(bot, 0, sizeof bot);
+    en_portal = 0;
+    if (s == MENU) arm_esp = arm_tor = 1;   /* al salir se pierden las armas */
     memset(tiro, 0, sizeof tiro);
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
@@ -1885,13 +1922,13 @@ static void go(int s)
         if (sel_map == 2) pz = -12;
         if (sel_map == 0) pz = -3; }
     if (s == TORRES) { say("Destruye las 3 torres rivales");
-        pz = -16; camDist = 13; torreMia = 20; hp = 100;
+        pz = -26; camDist = 13; torreMia = 20; hp = 100;
         for (i = 0; i < 3; i++) torre[i] = 8; }
     if (s == PIZZA) { say("Toca el PAN"); pz = -1; camDist = 11; camPitch = 0.55f;
         extra = rand()%3; monedas = 0; llegada = 100; }
     memset(veneno, 0, sizeof veneno);
     if (s == ESPADAS) { say("Consigue 10 KOs. CUADRADO: atacar"); pz = -3; hp = 100;
-        for (i = 0; i < 4; i++) { bot[i].hp = 4; bot[i].x = -3 + i*2; bot[i].z = 3; } }
+        for (i = 0; i < NESP; i++) { bot[i].hp = 4; bot[i].x = cuna_go[i][0]; bot[i].z = cuna_go[i][1]; } }
     if (s == FABRICA) { say("Acercate a las 4 maquinas para repararlas"); hp = toon == 2 ? 5 : 3;
         for (i = 0; i < 4; i++) maq[i] = 0;
         piso = 1; nuevo_piso(); }
@@ -1942,6 +1979,40 @@ static float suelo(float x, float z)
     return t;
 }
 
+typedef struct { float ax, az, bx, bz; } Portal;
+static const Portal portal_esp[3] = { {4,-4, -32,0}, {-4,4, 32,0}, {-18,20, 18,-16} };
+static const Portal portal_tor[3] = { {2,2, -18,18}, {-2,2, 18,18}, {3,-32, 18,-18} };
+typedef struct { float x, z; int arma; } Premio;
+static const Premio premio_esp[4] = { {-34,2,1}, {34,2,2}, {-16,18,3}, {0,-14,4} };
+static const Premio premio_tor[2] = { {-20,20,1}, {20,20,2} };
+
+static void portales_y_premios(void)
+{
+    int i, dentro = 0;
+    const Portal *p = scene == ESPADAS ? portal_esp : portal_tor;
+    const Premio *q = scene == ESPADAS ? premio_esp : premio_tor;
+    int nq = scene == ESPADAS ? 4 : 2, *mask = scene == ESPADAS ? &arm_esp : &arm_tor;
+    for (i = 0; i < 3; i++) {
+        float da = dist2(px, pz, p[i].ax, p[i].az), db = dist2(px, pz, p[i].bx, p[i].bz);
+        if (da > 1.1f && db > 1.1f) continue;
+        dentro = 1;
+        if (!en_portal) {
+            px = da <= 1.1f ? p[i].bx : p[i].ax;
+            pz = da <= 1.1f ? p[i].bz : p[i].az;
+            py = suelo(px, pz); vy = 0; snd(S_TRUENO);
+        }
+        break;
+    }
+    en_portal = dentro;
+    for (i = 0; i < nq; i++)
+        if (!(*mask & (1 << q[i].arma)) && dist2(px, pz, q[i].x, q[i].z) < 1.6f) {
+            *mask |= 1 << q[i].arma;
+            arma = q[i].arma; snd(S_GANA);
+            snprintf(msg, sizeof msg, "Conseguiste: %s",
+                     scene == ESPADAS ? narma_e[arma] : narma[arma]);
+        }
+}
+
 static void disparar(float x, float y, float z, float a, int tipo, int mio)
 {
     int i;
@@ -1966,7 +2037,7 @@ static void explotar(Tiro *p)
             if (torre[t] > 0 && dist2(p->x, p->z, ptor[t][0], ptor[t][1]) < r + 1.5f) {
                 torre[t] -= 2; say("Explosion en la torre!"); break; }
     } else {
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < NESP; i++)
             if (dist2(p->x, p->z, bot[i].x, bot[i].z) < r && fabsf(bot[i].y + 1 - p->y) < 3)
                 herir(&bot[i], 3);
     }
@@ -1991,7 +2062,7 @@ static void proyectiles(void)
             if (p->y < piso && p->y > piso - 0.8f) { p->y = piso; p->vy = 0; p->vx *= 0.8f; p->vz *= 0.8f; }
             if (p->y < -15) { p->tipo = 0; continue; }
         } else {
-            for (j = 0; j < (scene == TORRES ? 10 : 4); j++) {
+            for (j = 0; j < (scene == TORRES ? 10 : NESP); j++) {
                 if (scene == TORRES && (j < 6) != p->mio) continue;
                 if (bot[j].hp > 0 && dist2(p->x, p->z, bot[j].x, bot[j].z) < 0.9f
                     && fabsf(bot[j].y + 1.3f - p->y) < 1.6f) toca = 1;
@@ -2017,11 +2088,11 @@ static void torres(int golpe)
         for (i = 6; i < 10; i++) if (!bot[i].hp) {
             t = rand()%3;
             for (j = 0; j < 3 && torre[t] <= 0; j++) t = (t+1)%3;
-            bot[i] = (Actor){ 0, 0, -17, 0, 4, 0, t }; break; }
+            bot[i] = (Actor){ 0, 0, -26, 0, 4, 0, t }; break; }
 
     for (i = 0; i < 10; i++) {
         int rival = i < 6, destino, objetivo = -1, bazuca = (i % 3 == 0);
-        float tx, tz, mejor = bazuca ? 10 : 5, d;
+        float tx, tz, mejor = bazuca ? 11 : 6, d;
         Actor *a = &bot[i], antes;
         if (!a->hp) continue;
         if (a->cool) a->cool--;
@@ -2030,7 +2101,7 @@ static void torres(int golpe)
             if (j != i && bot[j].hp && (j < 6 ? bot[j].fase : 3) != (rival ? a->fase : 3)
                 && (d = dist2(a->x, a->z, bot[j].x, bot[j].z)) < mejor) { mejor = d; objetivo = j; }
         /* al jugador solo si esta claramente mas cerca que los demas */
-        if (rival && (d = dist2(a->x, a->z, px, pz)*1.8f) < mejor && fabsf(py) < 2) { mejor = d; objetivo = 10; }
+        if (rival && (d = dist2(a->x, a->z, px, pz)) < mejor && fabsf(py) < 2) { mejor = d; objetivo = 10; }
         if (objetivo >= 0) {
             tx = objetivo == 10 ? px : bot[objetivo].x;
             tz = objetivo == 10 ? pz : bot[objetivo].z;
@@ -2058,7 +2129,7 @@ static void torres(int golpe)
             }
         }
         antes = *a;
-        seguir(a, tx, tz, 0.04f);
+        seguir(a, tx, tz, 0.055f);
         if (objetivo >= 0 && suelo(a->x, a->z) < -50) { a->x = antes.x; a->z = antes.z; }
     }
     if (golpe) {
@@ -2074,7 +2145,7 @@ static void torres(int golpe)
             px = ptor[t][0] + (px - ptor[t][0])*2.2f/d;
             pz = ptor[t][1] + (pz - ptor[t][1])*2.2f/d; }
     }
-    if (hp <= 0) { oof(); hp = 100; px = vy = 0; pz = -16; py = 2; say("Te derribaron! Vuelves a tu torre"); }
+    if (hp <= 0) { oof(); hp = 100; px = vy = 0; pz = -26; py = 2; say("Te derribaron! Vuelves a tu torre"); }
     if (torre[0] <= 0 && torre[1] <= 0 && torre[2] <= 0) fin(1, "Victoria! Ganaste la guerra");
     else if (torreMia <= 0) fin(0, "Cayo tu torre");
 }
@@ -2121,44 +2192,62 @@ static void pizzeria(void)
     else say(falta[objetivo_pizza()]);
 }
 
+static const float cuna[NESP][2] = { {-3,3}, {3,3}, {-16,2}, {0,18}, {16,18}, {-16,-14}, {16,-14}, {-16,18} };
+
 static void renacer(int i)
 {
     Actor *a = &bot[i];
+    int k = rand()%NESP;
     a->hp = 4; a->cool = 90; a->fase = 0; veneno[i] = 0;
-    a->x = (float)(rand()%8 - 4); a->z = (float)(rand()%8 - 4); a->y = 0;
+    a->x = cuna[k][0]; a->z = cuna[k][1]; a->y = suelo(a->x, a->z);
+}
+
+/* avanza sin caerse; si hay vacio prueba por un solo eje o de lado */
+static void andar(Actor *a, float tx, float tz, float v)
+{
+    float dx = tx - a->x, dz = tz - a->z, d = sqrtf(dx*dx + dz*dz), op[4][2];
+    int k;
+    if (d < 0.05f) return;
+    dx *= v/d; dz *= v/d;
+    op[0][0] = dx; op[0][1] = dz;
+    op[1][0] = dx > 0 ? v : -v; op[1][1] = 0;
+    op[2][0] = 0; op[2][1] = dz > 0 ? v : -v;
+    op[3][0] = -dz; op[3][1] = dx;
+    for (k = 0; k < 4; k++) {
+        float nx = a->x + op[k][0], nz = a->z + op[k][1], piso = suelo(nx, nz);
+        if (piso > -50 && piso - a->y <= 1.05f && a->y - piso < 2.5f) {
+            a->x = nx; a->z = nz; a->face = atan2f(op[k][0], op[k][1]); return;
+        }
+    }
 }
 
 static void espadas(int golpe)
 {
     int i, j;
-    for (i = 0; i < 4; i++) {
-        Actor *a = &bot[i], antes;
-        float d = dist2(px, pz, a->x, a->z), mejor, piso, tx, tz;
+    for (i = 0; i < NESP; i++) {
+        Actor *a = &bot[i];
+        float d = dist2(px, pz, a->x, a->z), mejor, tx, tz;
         int obj = -1;          /* -1 = el jugador */
         if (golpe && d < e_alcance[arma] && fabsf(a->y - py) < 1.5f) {
             herir(a, e_dano[arma]);
-            if (arma == 2) a->fase = 120;       /* congelado */
+            if (arma == 2) a->fase = 120;
             if (arma == 4) veneno[i] = 181;
         }
         if (veneno[i] > 0 && --veneno[i] % 60 == 0) herir(a, 1);
         if (a->hp <= 0) { puntos++; renacer(i); continue; }
         if (a->fase) { a->fase--; continue; }
         if (a->cool) a->cool--;
-        /* cada bot va por quien tenga mas cerca; al jugador con menos ganas */
-        mejor = d*1.5f; tx = px; tz = pz;
-        for (j = 0; j < 4; j++) {
+        /* atacan al que tengan mas cerca, sea otro bot o tu */
+        mejor = d; tx = px; tz = pz;
+        for (j = 0; j < NESP; j++) {
             float dj = dist2(a->x, a->z, bot[j].x, bot[j].z);
             if (j != i && dj < mejor) { mejor = dj; obj = j; tx = bot[j].x; tz = bot[j].z; }
         }
-        if (dist2(a->x, a->z, tx, tz) > 1.4f) {
-            antes = *a;
-            seguir(a, tx, tz, 0.045f);
-            piso = suelo(a->x, a->z);
-            if (piso < -50 || piso - a->y > 1.05f) { a->x = antes.x; a->z = antes.z; }
-        } else if (!a->cool) {
+        if (mejor > 1.4f) andar(a, tx, tz, 0.045f);
+        else if (!a->cool) {
             a->face = atan2f(tx - a->x, tz - a->z);
             a->cool = 60;
-            if (obj < 0) { if (fabsf(a->y - py) < 1.5f) hp -= 8; }
+            if (obj < 0) { if (fabsf(a->y - py) < 1.5f) { hp -= 8; snd(S_ESPADA); } }
             else { herir(&bot[obj], 1); if (bot[obj].hp <= 0) renacer(obj); }
         }
         a->y = suelo(a->x, a->z);
@@ -2341,7 +2430,10 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (swing) swing--;
     if (recarga) recarga--;
     if (scene == TORRES || scene == ESPADAS) {
-        if (pressed & PSP_CTRL_SELECT) arma = (arma + 1) % (scene == ESPADAS ? 5 : 3);
+        if (pressed & PSP_CTRL_SELECT) {
+            int total = scene == ESPADAS ? 5 : 3, mask = scene == ESPADAS ? arm_esp : arm_tor;
+            do arma = (arma + 1) % total; while (!(mask & (1 << arma)));
+        }
         if (scene == TORRES && arma && (pressed & PSP_CTRL_SQUARE) && !recarga) {
             disparar(px, py, pz, face, arma, 1);
             recarga = arma == 1 ? 50 : 80;
@@ -2390,7 +2482,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         if (scene != DESASTRE) oof();
         if (scene == ESPADAS) { hp -= 25; px = pz = vy = 0; py = 4; }
         else if (scene == OBBY || scene == LOBBY) { px = py = pz = vy = 0; say("Te caiste"); }
-        else if (scene == TORRES) { px = vy = 0; pz = -16; py = 2; say("Te caiste al vacio"); }
+        else if (scene == TORRES) { px = vy = 0; pz = -26; py = 2; say("Te caiste al vacio"); }
         else { px = py = pz = vy = 0; }
     }
 
@@ -2407,9 +2499,9 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         if (ground && py > 6.9f) fin(1, "Ganaste el obby!");
         break;
     case DESASTRE: desastres(); break;
-    case TORRES: proyectiles(); torres(golpe); break;
+    case TORRES: portales_y_premios(); proyectiles(); torres(golpe); break;
     case PIZZA: pizzeria(); break;
-    case ESPADAS: proyectiles(); espadas(golpe); break;
+    case ESPADAS: portales_y_premios(); proyectiles(); espadas(golpe); break;
     case FABRICA: fabrica(); break;
     }
 }
@@ -2578,8 +2670,8 @@ static void draw(void)
         }
     }
     if (scene == ESPADAS)
-        for (i = 0; i < 4; i++)
-            avatar(bot[i].x, bot[i].y, bot[i].z, bot[i].face, colores[(i+1)%4], colores[2],
+        for (i = 0; i < NESP; i++)
+            avatar(bot[i].x, bot[i].y, bot[i].z, bot[i].face, colores[(i+1)%8], colores[2],
                    pieles[i%4], 0, bot[i].cool > 45 ? 2 : 1);
     if (scene == FABRICA) {
         for (i = 0; i < 3; i++) if (obj[i].activo) {
@@ -2606,6 +2698,30 @@ static void draw(void)
             box(bot[i].x, 2.2f, bot[i].z, 0.2f,0.7f,0.2f, RGB(35,15,50));
             box(bot[i].x + sinf(bot[i].face)*0.62f, 1.3f, bot[i].z + cosf(bot[i].face)*0.62f,
                 0.45f,0.45f,0.1f, RGB(255,240,240));
+        }
+    }
+    if (scene == ESPADAS || scene == TORRES) {
+        const Portal *p = scene == ESPADAS ? portal_esp : portal_tor;
+        const Premio *q = scene == ESPADAS ? premio_esp : premio_tor;
+        int nq = scene == ESPADAS ? 4 : 2, mask = scene == ESPADAS ? arm_esp : arm_tor, k;
+        static const unsigned int cp[3] = { RGB(170,60,255), RGB(0,220,255), RGB(255,80,200) };
+        for (i = 0; i < 3; i++)
+            for (k = 0; k < 2; k++) {
+                float x = k ? p[i].bx : p[i].ax, z = k ? p[i].bz : p[i].az, y = suelo(x, z);
+                box(x, y+0.02f, z, 1.8f,0.08f,1.8f, cp[i]);
+                box(x-0.9f, y, z, 0.2f,2.6f,0.2f, cp[i]);
+                box(x+0.9f, y, z, 0.2f,2.6f,0.2f, cp[i]);
+                box(x, y+2.6f, z, 2,0.2f,0.2f, cp[i]);
+            }
+        for (i = 0; i < nq; i++) if (!(mask & (1 << q[i].arma))) {
+            float x = q[i].x, z = q[i].z, y = suelo(x, z);
+            box(x, y, z, 1.4f,0.4f,1.4f, RGB(255,215,0));
+            if (scene == ESPADAS) {
+                anim_espada = 0;
+                avatar_arma(x, y + 0.4f, z, 10 + q[i].arma);
+                anim_espada = -1;
+            } else if (q[i].arma == 1) box(x, y+1, z, 0.4f,0.4f,1.8f, RGB(70,90,50));
+            else box(x, y+0.8f, z, 0.8f,0.8f,0.8f, RGB(25,25,25));
         }
     }
     if (scene == FABRICA) { if (!(inv & 8)) dibujar_toon(px, py, pz, face, toon); }
@@ -2654,10 +2770,50 @@ static void cartel(float x, float y, float z, const char *t)
 static const char *guia[6][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Meteoros, huracan, inundacion", "o rayos. Cubrete o sube alto.", "Rondas de 30 s. START: salir." },
-  { "GUERRA DE TORRES", "Eres el equipo AZUL. Cruza los", "puentes y golpea (CUADRADO) las", "otras 3 torres. Cuida la tuya." },
+  { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. Los portales llevan a", "islas con bazuca y bombas." },
   { "PIZZERIA (sin fin)", "Arma lo que pide el cliente,", "horneala y entregala.", "Sigue la flecha verde." },
-  { "SWORD FIGHT ON THE HEIGHTS", "Ataca con CUADRADO. Sube a las", "plataformas. Consigue 10 KOs.", "No te quedes sin vida." },
+  { "SWORD FIGHT ON THE HEIGHTS", "Todos contra todos: 10 KOs.", "Busca espadas en el mapa y", "usa los portales." },
   { "FABRICA DE MONSTRUOS", "Manten CUADRADO junto a las 4", "maquinas. Huye de los monstruos", "y vuelve al centro dorado." } };
+
+/* dibujito de cada juego, 34x19 */
+static void miniatura(int j, int x, int y)
+{
+    int i;
+#define R(a,b,w,h,c) rect(x+(a), y+(b), w, h, c)
+    R(-1,-1,36,21, RGB(60,60,60));
+    R(0,0,34,19, j == 4 ? RGB(250,150,60) : j == 5 ? RGB(45,25,65) : RGB(140,200,245));
+    switch (j) {
+    case 0:  /* obby: escalones */
+        for (i = 0; i < 4; i++) R(2+i*8, 14-i*4, 6, 3, i&1 ? RGB(230,120,30) : RGB(220,40,40));
+        break;
+    case 1:  /* desastre: meteoritos */
+        R(0,15,34,4, RGB(215,190,120));
+        for (i = 0; i < 3; i++) { R(5+i*10, 3+i*2, 5,5, RGB(90,40,30)); R(7+i*10, i*2, 2,3, RGB(255,140,0)); }
+        break;
+    case 2:  /* torres */
+        R(3,5,7,14, RGB(40,90,210)); R(24,5,7,14, RGB(200,40,40)); R(10,11,14,2, RGB(120,90,60));
+        R(5,1,2,4, RGB(60,60,60)); R(27,1,2,4, RGB(60,60,60));
+        break;
+    case 3:  /* pizza */
+        R(8,4,18,12, RGB(200,140,60)); R(10,6,14,8, RGB(255,210,60));
+        R(13,7,3,3, RGB(190,30,20)); R(19,10,3,3, RGB(190,30,20));
+        break;
+    case 4:  /* espadas */
+        for (i = 0; i < 11; i++) { R(8+i, 4+i, 2,2, RGB(240,240,245)); R(24-i, 4+i, 2,2, RGB(240,240,245)); }
+        R(7,13,6,2, RGB(120,70,20)); R(21,13,6,2, RGB(120,70,20));
+        break;
+    case 5:  /* monstruo */
+        R(11,4,12,15, RGB(10,5,15)); R(15,7,5,5, RGB(255,240,240)); R(17,9,2,2, RGB(0,0,0));
+        break;
+    case 6:  /* lobby */
+        R(0,13,34,6, RGB(80,160,70)); R(5,7,8,6, RGB(210,180,140)); R(4,4,10,3, RGB(180,50,40));
+        R(23,8,3,6, RGB(110,70,35)); R(20,3,9,7, RGB(40,130,45));
+        break;
+    default: /* noob */
+        R(13,1,8,6, RGB(245,205,50)); R(11,7,12,7, RGB(20,100,200)); R(13,14,8,5, RGB(160,190,70));
+    }
+#undef R
+}
 
 static void hud(void)
 {
@@ -2671,9 +2827,10 @@ static void hud(void)
         snprintf(t, sizeof t, "%s  Victorias: %d", perfil.nombre, wins);
         text(32, 2, blanco, t);
         if (scene == MENU) {
-            for (i = 0; i < 6; i++) text(4, 7 + i*3, negro, nombres[i]);
-            text(4, 25, negro, "Lobby 3D");
-            text(4, 28, negro, "Mi personaje (skin)");
+            for (i = 0; i < 8; i++) miniatura(i, 24, (7 + i*3)*8 - 5);
+            for (i = 0; i < 6; i++) text(9, 7 + i*3, negro, nombres[i]);
+            text(9, 25, negro, "Lobby 3D");
+            text(9, 28, negro, "Mi personaje (skin)");
             text(2, 32, negro, msg);
         } else if (scene == AVATAR) {
             static const char *op[7] = { "Camiseta  < >", "Pantalon  < >", "Piel  < >",
@@ -2735,6 +2892,18 @@ static void hud(void)
         for (i = 0; i < 7; i++) cartel(est[i][0], i < 5 ? 2.2f : i == 5 ? 3.2f : 1.4f, est[i][1], e[i]);
         if (!llegada) cartel(0, 3.4f, -7.7f, ped[extra]);
         cartel(0, 4.3f, 8.8f, "MENU: PIZZAS");
+    }
+    if (scene == ESPADAS || scene == TORRES) {
+        const Portal *p = scene == ESPADAS ? portal_esp : portal_tor;
+        const Premio *q = scene == ESPADAS ? premio_esp : premio_tor;
+        int nq = scene == ESPADAS ? 4 : 2, mask = scene == ESPADAS ? arm_esp : arm_tor;
+        for (i = 0; i < 3; i++) {
+            cartel(p[i].ax, suelo(p[i].ax, p[i].az) + 3.2f, p[i].az, "Portal");
+            cartel(p[i].bx, suelo(p[i].bx, p[i].bz) + 3.2f, p[i].bz, "Portal");
+        }
+        for (i = 0; i < nq; i++) if (!(mask & (1 << q[i].arma)))
+            cartel(q[i].x, suelo(q[i].x, q[i].z) + 2.4f, q[i].z,
+                   scene == ESPADAS ? narma_e[q[i].arma] : narma[q[i].arma]);
     }
     if (scene == FABRICA)
         for (i = 0; i < 3; i++) if (obj[i].activo) {
