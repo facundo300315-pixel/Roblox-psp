@@ -21,7 +21,7 @@ typedef struct { unsigned int color; float x, y, z; } Vertex;
 typedef struct { float x, y, z, w, h, d; unsigned int color; } Block; /* x,z centro; y base */
 
 
-enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA };
+enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA };
 
 typedef struct { float x, y, z, face; int hp, cool, fase; } Actor;
 
@@ -42,6 +42,11 @@ static int sel_des, sel_map, record, piso, nmaq = 4, nmon = 3, turbo, reloj;
 typedef struct { float x, z; int tipo, activo; } Objeto;
 static Objeto obj[3];
 static float anim_espada = -1;
+static int perso, hab, sprint, aturdido, vuelta, punto, puesto, salida;
+static float vel_kart;
+static const char *nperso[3] = { "Farolero", "Corredora", "Enfermero" };
+static const char *nhab[3] = { "CUADRADO: aturde al asesino", "CUADRADO: corre muy rapido",
+    "CUADRADO: recupera 1 vida" };
 #define NESP 8
 static int arm_esp = 1, arm_tor = 1, en_portal;   /* armas conseguidas (bits) */
 static int timer, hp, puntos, swing, paso, horno, torreMia, torre[3], inv, ayuda;
@@ -1784,9 +1789,16 @@ static const Block m_lobby[] = {
     {0,-1,0, 36,1,36, RGB(90,170,80)},
     {-12,0,10, 3,4,1, RGB(230,120,30)}, {-6,0,13, 3,4,1, RGB(200,40,40)},
     {0,0,14, 3,4,1, RGB(40,90,210)},    {6,0,13, 3,4,1, RGB(240,220,60)},
-    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} };
-static const char *nombres[6] = { "Obby", "Desastres naturales", "Guerra de torres",
-    "Pizzeria", "Sword Fight on the Heights", "Fabrica de monstruos" };
+    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)} };
+static const char *nombres[8] = { "Obby", "Desastres naturales", "Guerra de torres",
+    "Pizzeria", "Sword Fight on the Heights", "Fabrica de monstruos",
+    "Abandonados", "Carreras" };
+static const Block m_noche[] = { {0,-1,0, 34,1,34, RGB(45,70,45)},
+    {-6,0,3, 1,3,8, RGB(100,90,85)}, {6,0,-3, 1,3,8, RGB(100,90,85)},
+    {0,0,8, 7,3,1, RGB(100,90,85)}, {0,0,-8, 7,3,1, RGB(100,90,85)} };
+static const Block m_pista[] = { {0,-1,0, 76,1,56, RGB(70,150,60)} };
+/* puntos de la pista, en orden */
+static const float ruta[8][2] = { {0,-18}, {22,-18}, {30,-8}, {30,10}, {20,19}, {-20,19}, {-30,8}, {-26,-16} };
 static const Block m_obby[] = {
     {0,-1,0, 6,1,6, RGB(160,160,160)},
     {0,0,6, 3,1,3, RGB(220,50,50)},    {0,1,11, 3,1,3, RGB(230,140,30)},
@@ -1887,6 +1899,8 @@ static const Block *mapa(int *n)
     case PIZZA: M(m_pizza)
     case ESPADAS: M(m_alturas)
     case FABRICA: M(m_fabrica)
+    case ABANDONADO: M(m_noche)
+    case CARRERA: M(m_pista)
     default:
         if (sel_map == 1) M(m_ciudad)
         if (sel_map == 2) M(m_montana)
@@ -1912,6 +1926,20 @@ static void go(int s)
     en_portal = 0;
     if (s == MENU) arm_esp = arm_tor = 1;   /* al salir se pierden las armas */
     memset(tiro, 0, sizeof tiro);
+    if (s == ABANDONADO) {
+        hp = 3; timer = 100*60; hab = sprint = aturdido = 0; nmaq = 4; pz = -3;
+        for (i = 0; i < 6; i++) maq[i] = 0;
+        bot[0].hp = 1; bot[0].x = 0; bot[0].z = 14;
+        for (i = 1; i < 4; i++) { bot[i].hp = 2; bot[i].x = -4 + i*2; bot[i].z = -3; }
+        say("Sobrevive. Reparar resta tiempo");
+    }
+    if (s == CARRERA) {
+        px = -2; pz = -18; face = 1.5708f; camYaw = face; camPitch = 0.3f;
+        vel_kart = 0; vuelta = 0; punto = 1; salida = 3*60; puesto = 1;
+        for (i = 0; i < 3; i++) { bot[i].x = -5.0f - i*3; bot[i].z = -18 + (i-1)*2.5f;
+            bot[i].face = 1.5708f; bot[i].fase = 1; bot[i].hp = 0; }
+        say("Da 3 vueltas");
+    }
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
     if (s == DESASTRE) {
@@ -2238,15 +2266,15 @@ static void espadas(int golpe)
         if (a->fase) { a->fase--; continue; }
         if (a->cool) a->cool--;
         /* atacan al que tengan mas cerca, sea otro bot o tu */
-        mejor = d; tx = px; tz = pz;
+        mejor = d*0.5f; tx = px; tz = pz;   /* te prefieren a ti */
         for (j = 0; j < NESP; j++) {
             float dj = dist2(a->x, a->z, bot[j].x, bot[j].z);
             if (j != i && dj < mejor) { mejor = dj; obj = j; tx = bot[j].x; tz = bot[j].z; }
         }
-        if (mejor > 1.4f) andar(a, tx, tz, 0.045f);
+        if (dist2(a->x, a->z, tx, tz) > 1.4f) andar(a, tx, tz, obj < 0 ? 0.065f : 0.045f);
         else if (!a->cool) {
             a->face = atan2f(tx - a->x, tz - a->z);
-            a->cool = 60;
+            a->cool = obj < 0 ? 35 : 60;
             if (obj < 0) { if (fabsf(a->y - py) < 1.5f) { hp -= 8; snd(S_ESPADA); } }
             else { herir(&bot[obj], 1); if (bot[obj].hp <= 0) renacer(obj); }
         }
@@ -2301,6 +2329,114 @@ static void fabrica(void)
     }
 }
 
+static void abandonados(int habilidad)
+{
+    int i, j;
+    Actor *k = &bot[0];
+    float mejor, tx = px, tz = pz;
+    int presa = -1;
+    if (inv) inv--;
+    if (hab) hab--;
+    if (sprint) sprint--;
+    if (aturdido) aturdido--;
+    if (habilidad && !hab) {
+        if (perso == 0 && dist2(px, pz, k->x, k->z) < 5) { aturdido = 4*60; hab = 15*60; snd(S_BOOM); say("Asesino aturdido!"); }
+        if (perso == 1) { sprint = 4*60; hab = 12*60; snd(S_COHETE); }
+        if (perso == 2 && hp < 3) { hp++; hab = 20*60; snd(S_CURA); }
+    }
+    for (j = 0; j < 4; j++) {          /* generadores */
+        float antes = maq[j];
+        if (maq[j] >= 1) continue;
+        if (dist2(px, pz, pmaq[j][0], pmaq[j][1]) < 2.8f) maq[j] += 1.0f/300;
+        for (i = 1; i < 4; i++)
+            if (bot[i].hp && dist2(bot[i].x, bot[i].z, pmaq[j][0], pmaq[j][1]) < 2.8f) maq[j] += 1.0f/900;
+        if (antes < 1 && maq[j] >= 1) { timer -= 10*60; snd(S_DING); say("Generador listo: -10 s"); }
+    }
+    mejor = dist2(k->x, k->z, px, pz);
+    for (i = 1; i < 4; i++) {
+        Actor *a = &bot[i];
+        float d;
+        if (!a->hp) continue;
+        if (a->cool) a->cool--;
+        d = dist2(a->x, a->z, k->x, k->z);
+        if (d < mejor) { mejor = d; presa = i; tx = a->x; tz = a->z; }
+        if (d < 7) andar(a, a->x*2 - k->x, a->z*2 - k->z, 0.075f);     /* huye */
+        else for (j = 0; j < 4; j++) {
+            int m = (i + j) % 4;
+            if (maq[m] >= 1) continue;
+            if (dist2(a->x, a->z, pmaq[m][0], pmaq[m][1]) > 2.2f) andar(a, pmaq[m][0], pmaq[m][1], 0.06f);
+            break;
+        }
+    }
+    if (!aturdido) {
+        andar(k, tx, tz, 0.085f);
+        if (k->cool) k->cool--;
+        else if (dist2(k->x, k->z, tx, tz) < 1.4f) {
+            k->cool = 100; snd(S_ESPADA);
+            if (presa < 0) { if (!inv && py < 2) { hp--; inv = 90; say("Te golpeo!"); } }
+            else if (--bot[presa].hp <= 0) { bot[presa].hp = 0; say("Cayo un superviviente"); snd(S_OOF); }
+        }
+    }
+    timer--;
+    if (hp <= 0) fin(0, "El asesino te atrapo");
+    else if (timer <= 0) fin(1, "Sobreviviste a la noche!");
+}
+
+static float dist_tramo(float x, float z, int i)   /* distancia al tramo i de la pista */
+{
+    float ax = ruta[i][0], az = ruta[i][1], dx = ruta[(i+1)%8][0] - ax, dz = ruta[(i+1)%8][1] - az;
+    float t = ((x-ax)*dx + (z-az)*dz)/(dx*dx + dz*dz);
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return dist2(x, z, ax + dx*t, az + dz*t);
+}
+
+static void carrera(SceCtrlData *pad)
+{
+    int i, fuera = 1, delante = 0;
+    float giro = (pad->Lx - 128)/128.0f, tope;
+    if (fabsf(giro) < 0.25f) giro = 0;
+    if (pad->Buttons & PSP_CTRL_LEFT) giro = -1;
+    if (pad->Buttons & PSP_CTRL_RIGHT) giro = 1;
+    if (salida) {
+        salida--;
+        if (salida % 60 == 0) snd(salida ? S_CLICK : S_DING);
+        return;
+    }
+    for (i = 0; i < 8; i++) if (dist_tramo(px, pz, i) < 4.5f) fuera = 0;
+    tope = fuera ? 0.1f : 0.32f;
+    if (pad->Buttons & PSP_CTRL_CROSS) vel_kart += 0.005f;
+    else vel_kart *= 0.985f;
+    if (pad->Buttons & PSP_CTRL_SQUARE) vel_kart -= 0.01f;
+    if (vel_kart > tope) vel_kart -= 0.012f;
+    if (vel_kart < -0.08f) vel_kart = -0.08f;
+    face -= giro*0.045f;
+    camYaw = face;
+    px += sinf(face)*vel_kart; pz += cosf(face)*vel_kart;
+    if (px > 37) px = 37;
+    if (px < -37) px = -37;
+    if (pz > 27) pz = 27;
+    if (pz < -27) pz = -27;
+    if (dist2(px, pz, ruta[punto][0], ruta[punto][1]) < 6) {
+        if (punto == 0) { vuelta++; snd(S_DING); }
+        punto = (punto + 1) % 8;
+    }
+    for (i = 0; i < 3; i++) {      /* rivales; hp = vueltas dadas */
+        Actor *a = &bot[i];
+        float tx = ruta[a->fase][0] + (i-1)*1.8f, tz = ruta[a->fase][1];
+        seguir(a, tx, tz, 0.25f + i*0.017f);
+        if (dist2(a->x, a->z, tx, tz) < 1.5f) {
+            if (a->fase == 0) a->hp++;
+            a->fase = (a->fase + 1) % 8;
+        }
+        if (a->hp*8 + (a->fase + 7)%8 > vuelta*8 + (punto + 7)%8) delante++;
+        if (dist2(px, pz, a->x, a->z) < 1.6f) vel_kart *= 0.93f;
+        if (a->hp >= 3) { fin(0, "Gano un rival. Otra carrera!"); return; }
+    }
+    puesto = delante + 1;
+    if (vuelta >= 3) fin(1, "Ganaste la carrera!");
+}
+
 static const char abc[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
 
 static void menus(unsigned int p)
@@ -2310,11 +2446,11 @@ static void menus(unsigned int p)
     int ok = (p & PSP_CTRL_CROSS) != 0, atras = (p & PSP_CTRL_CIRCLE) != 0;
     face += 0.02f;
     if (scene == MENU) {
-        if (up) sel = (sel + 7) % 8;
-        if (dn) sel = (sel + 1) % 8;
+        if (up) sel = (sel + 9) % 10;
+        if (dn) sel = (sel + 1) % 10;
         if (ok) {
-            if (sel < 6) go(OBBY + sel);
-            else if (sel == 6) go(LOBBY);
+            if (sel < 8) go(OBBY + sel);
+            else if (sel == 8) go(LOBBY);
             else go(AVATAR);
         }
     } else if (scene == AVATAR) {
@@ -2416,9 +2552,15 @@ static void update(SceCtrlData *pad, unsigned int pressed)
             if (pressed & PSP_CTRL_DOWN) sel_map = (sel_map + 1) % 3;
             if (antes != sel_des*4 + sel_map) { go(DESASTRE); snd(S_CLICK); }
         }
-        if (pressed & PSP_CTRL_CROSS) { ayuda = 0; face = 0; }
+        if (scene == ABANDONADO) {
+            if (pressed & PSP_CTRL_LEFT) perso = (perso + 2) % 3;
+            if (pressed & PSP_CTRL_RIGHT) perso = (perso + 1) % 3;
+        }
+        if (pressed & PSP_CTRL_CROSS) { ayuda = 0; if (scene != CARRERA) face = 0; }
         return;
     }
+
+    if (scene == CARRERA) { carrera(pad); return; }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
     if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
@@ -2450,6 +2592,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         float dz = cosf(camYaw)*f + sinf(camYaw)*r;
         float vel = (scene == FABRICA && toon == 1) ? 0.17f : 0.13f;
         if (scene == FABRICA && turbo) vel += 0.05f;
+        if (scene == ABANDONADO && sprint) vel = 0.2f;
         px += dx * vel; pz += dz * vel;
         face = atan2f(dx, dz);
     }
@@ -2470,7 +2613,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         }
     }
 
-    if (scene == DESASTRE)
+    if (scene == DESASTRE || scene == ABANDONADO)
         for (i = 1; i < n; i++) {
             const Block *k = &map[i];
             if (k->y + k->h - py > 1.05f && fabsf(px - k->x) < k->w/2 + 0.2f && fabsf(pz - k->z) < k->d/2 + 0.2f) {
@@ -2488,7 +2631,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
 
     switch (scene) {
     case LOBBY:
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < 8; i++) {
             const Block *k = &m_lobby[i+1];
             float d = dist2(px, pz, k->x, k->z);
             if (d < 4) say(nombres[i]);
@@ -2503,6 +2646,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case PIZZA: pizzeria(); break;
     case ESPADAS: portales_y_premios(); proyectiles(); espadas(golpe); break;
     case FABRICA: fabrica(); break;
+    case ABANDONADO: abandonados((pressed & PSP_CTRL_SQUARE) != 0); break;
     }
 }
 
@@ -2557,12 +2701,29 @@ static void mundo_infinito(void)
         }
 }
 
+static void kart(float x, float z, float a, unsigned int c, unsigned int camisa)
+{
+    ScePspFVector3 pos = { x, 0, z };
+    int k;
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+    sceGumTranslate(&pos);
+    sceGumRotateY(a);
+    box(0,0.3f,0, 1.4f,0.4f,2.2f, c);
+    box(0,0.45f,1.2f, 0.9f,0.2f,0.5f, c);
+    for (k = 0; k < 4; k++)
+        box((k&1) ? 0.8f : -0.8f, 0, (k&2) ? 0.8f : -0.8f, 0.3f,0.6f,0.6f, RGB(25,25,25));
+    box(0,0.7f,-0.3f, 0.7f,0.6f,0.4f, camisa);
+    box(0,1.3f,-0.3f, 0.5f,0.5f,0.5f, RGB(245,205,50));
+    sceGumLoadIdentity();
+}
+
 static void draw(void)
 {
     int i, n;
     const Block *map;
 
-    sceGuClearColor(scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : RGB(130,190,240));
+    sceGuClearColor(scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : RGB(130,190,240));
     sceGuClearDepth(0);
     sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
@@ -2575,7 +2736,7 @@ static void draw(void)
         rect(0, 34, 480, 4, RGB(200,30,30));
         rect(16, 48, 272, 204, RGB(255,255,255));    /* panel */
         rect(300, 48, 164, 204, RGB(190,215,245));   /* vista del personaje */
-        if (scene != NOMBRE) rect(20, (7 + sel*3)*8 - 6, 264, 20, RGB(255,220,120));
+        if (scene != NOMBRE) rect(20, (7 + (sel - (scene == MENU && sel > 7 ? sel - 7 : 0))*3)*8 - 6, 264, 20, RGB(255,220,120));
         camara(1.9f, 0, 0, 0, 0.1f, 5.5f);
         yo(-1.4f, 0, 0, face + 3.14159f, 0);
         return;
@@ -2724,7 +2885,44 @@ static void draw(void)
             else box(x, y+0.8f, z, 0.8f,0.8f,0.8f, RGB(25,25,25));
         }
     }
-    if (scene == FABRICA) { if (!(inv & 8)) dibujar_toon(px, py, pz, face, toon); }
+    if (scene == ABANDONADO) {
+        const Actor *k = &bot[0];
+        static const unsigned int cs[3] = { RGB(230,150,30), RGB(220,60,140), RGB(230,230,240) };
+        for (i = 0; i < 4; i++) {
+            float x = pmaq[i][0], z = pmaq[i][1];
+            box(x,0,z, 2,1.4f,1.4f, maq[i] >= 1 ? RGB(60,200,80) : RGB(170,60,40));
+            box(x,1.4f,z, 0.5f,0.6f,0.5f, maq[i] >= 1 ? RGB(255,255,150) : RGB(90,90,90));
+        }
+        for (i = 1; i < 4; i++) if (bot[i].hp)
+            avatar(bot[i].x, 0, bot[i].z, bot[i].face, cs[i-1], RGB(60,60,70), pieles[i%3], i&1, 0);
+        /* asesino original: "El Sombrero" */
+        box(k->x,0,k->z, 0.9f,2.4f,0.7f, RGB(25,20,25));
+        box(k->x,2.4f,k->z, 0.8f,0.8f,0.8f, aturdido ? RGB(120,120,255) : RGB(110,15,20));
+        box(k->x,3.2f,k->z, 1.6f,0.15f,1.6f, RGB(10,10,10));
+        box(k->x,3.35f,k->z, 0.9f,0.8f,0.9f, RGB(10,10,10));
+        box(k->x + sinf(k->face)*0.42f, 2.8f, k->z + cosf(k->face)*0.42f, 0.35f,0.12f,0.12f, RGB(255,255,0));
+    }
+    if (scene == CARRERA) {
+        int j;
+        for (i = 0; i < 8; i++) {          /* asfalto en trozos */
+            float ax = ruta[i][0], az = ruta[i][1], dx = ruta[(i+1)%8][0]-ax, dz = ruta[(i+1)%8][1]-az;
+            int m = (int)(sqrtf(dx*dx + dz*dz)/3) + 1;
+            for (j = 0; j <= m; j++)
+                box(ax + dx*j/m, 0.01f + i*0.002f, az + dz*j/m, 7,0.03f,7, RGB(85,85,92));
+        }
+        for (j = 0; j < 14; j++)           /* linea de meta */
+            box(0, 0.06f, -21.25f + j*0.5f, 0.8f,0.02f,0.5f, (j&1) ? RGB(255,255,255) : RGB(0,0,0));
+        box(0,0,-22.5f, 0.4f,4,0.4f, RGB(200,40,40)); box(0,0,-13.5f, 0.4f,4,0.4f, RGB(200,40,40));
+        box(0,4,-18, 0.6f,0.8f,9.4f, RGB(255,255,255));
+        box(ruta[punto][0], 3.5f, ruta[punto][1], 0.8f,0.8f,0.8f, RGB(255,220,0));  /* siguiente punto */
+        for (i = 0; i < 12; i++) {
+            float x = -33 + (i%6)*13.0f, z = i < 6 ? 26 : -26;
+            box(x,0,z, 0.6f,2,0.6f, RGB(110,70,35)); box(x,2,z, 2.5f,2,2.5f, RGB(40,130,45));
+        }
+        for (i = 0; i < 3; i++) kart(bot[i].x, bot[i].z, bot[i].face, colores[i+1], colores[(i+2)%8]);
+        kart(px, pz, face, colores[perfil.camisa], colores[perfil.pantalon]);
+    }
+    else if (scene == FABRICA) { if (!(inv & 8)) dibujar_toon(px, py, pz, face, toon); }
     else if (!(inv & 8))
     {
         int maximo = scene == ESPADAS ? e_espera[arma] : 20;
@@ -2767,13 +2965,15 @@ static void cartel(float x, float y, float z, const char *t)
     if (col >= 0 && col + n < 59 && fila > 3 && fila < 31) text(col, fila, RGB(255,255,255), t);
 }
 
-static const char *guia[6][4] = {
+static const char *guia[8][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Meteoros, huracan, inundacion", "o rayos. Cubrete o sube alto.", "Rondas de 30 s. START: salir." },
   { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. Los portales llevan a", "islas con bazuca y bombas." },
   { "PIZZERIA (sin fin)", "Arma lo que pide el cliente,", "horneala y entregala.", "Sigue la flecha verde." },
   { "SWORD FIGHT ON THE HEIGHTS", "Todos contra todos: 10 KOs.", "Busca espadas en el mapa y", "usa los portales." },
-  { "FABRICA DE MONSTRUOS", "Manten CUADRADO junto a las 4", "maquinas. Huye de los monstruos", "y vuelve al centro dorado." } };
+  { "FABRICA DE MONSTRUOS", "Manten CUADRADO junto a las 4", "maquinas. Huye de los monstruos", "y vuelve al centro dorado." },
+  { "ABANDONADOS", "", "", "" },
+  { "CARRERAS", "X: acelerar  CUADRADO: frenar", "Stick o cruceta: girar.", "Gana 3 vueltas. Sigue el cubo." } };
 
 /* dibujito de cada juego, 34x19 */
 static void miniatura(int j, int x, int y)
@@ -2805,7 +3005,15 @@ static void miniatura(int j, int x, int y)
     case 5:  /* monstruo */
         R(11,4,12,15, RGB(10,5,15)); R(15,7,5,5, RGB(255,240,240)); R(17,9,2,2, RGB(0,0,0));
         break;
-    case 6:  /* lobby */
+    case 6:  /* abandonados: asesino de noche */
+        R(0,0,34,19, RGB(20,15,35)); R(12,6,10,13, RGB(110,15,20)); R(10,3,14,4, RGB(10,10,10));
+        R(14,9,2,2, RGB(255,255,0)); R(19,9,2,2, RGB(255,255,0));
+        break;
+    case 7:  /* carreras */
+        R(0,11,34,8, RGB(80,80,85)); R(8,8,18,6, RGB(220,30,30)); R(14,4,6,5, RGB(245,205,50));
+        R(8,13,5,4, RGB(20,20,20)); R(21,13,5,4, RGB(20,20,20));
+        break;
+    case 8:  /* lobby */
         R(0,13,34,6, RGB(80,160,70)); R(5,7,8,6, RGB(210,180,140)); R(4,4,10,3, RGB(180,50,40));
         R(23,8,3,6, RGB(110,70,35)); R(20,3,9,7, RGB(40,130,45));
         break;
@@ -2827,10 +3035,12 @@ static void hud(void)
         snprintf(t, sizeof t, "%s  Victorias: %d", perfil.nombre, wins);
         text(32, 2, blanco, t);
         if (scene == MENU) {
-            for (i = 0; i < 8; i++) miniatura(i, 24, (7 + i*3)*8 - 5);
-            for (i = 0; i < 6; i++) text(9, 7 + i*3, negro, nombres[i]);
-            text(9, 25, negro, "Lobby 3D");
-            text(9, 28, negro, "Mi personaje (skin)");
+            int ini = sel > 7 ? sel - 7 : 0;
+            for (i = 0; i < 8; i++) {
+                int e = ini + i;
+                miniatura(e, 24, (7 + i*3)*8 - 5);
+                text(9, 7 + i*3, negro, e < 8 ? nombres[e] : e == 8 ? "Lobby 3D" : "Mi personaje (skin)");
+            }
             text(2, 32, negro, msg);
         } else if (scene == AVATAR) {
             static const char *op[7] = { "Camiseta  < >", "Pantalon  < >", "Piel  < >",
@@ -2870,6 +3080,17 @@ static void hud(void)
         text(12, 23, RGB(170,0,0), "Pulsa X para jugar");
         return;
     }
+    if (ayuda && scene == ABANDONADO) {
+        text(12, 8, negro, "ABANDONADOS");
+        text(12, 10, negro, "Huye del asesino. Repara para");
+        text(12, 12, negro, "que el tiempo baje.");
+        snprintf(t, sizeof t, "< %s >", nperso[perso]);
+        text(12, 15, RGB(0,85,170), t);
+        text(12, 17, negro, nhab[perso]);
+        text(12, 20, negro, "Cruceta izq/der: elegir");
+        text(12, 23, RGB(170,0,0), "Pulsa X para jugar");
+        return;
+    }
     if (ayuda) {
         for (i = 0; i < 4; i++) text(12, 8 + i*3, negro, guia[scene - OBBY][i]);
         text(12, 21, negro, "Stick: moverte  X: saltar");
@@ -2878,7 +3099,7 @@ static void hud(void)
     }
     cartel(px, py + 3.4f, pz, perfil.nombre);
     if (scene == LOBBY)
-        for (i = 0; i < 6; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
+        for (i = 0; i < 8; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
     if (scene == TORRES) {
         static const char *eq[4] = { "Amarillo", "Rojo", "Verde", "Tu torre" };
         for (i = 0; i < 4; i++) {
@@ -2916,6 +3137,19 @@ static void hud(void)
             else snprintf(t, sizeof t, "Maquina %d%%", (int)(maq[i]*100));
             cartel(pmaq[i][0], 3.5f, pmaq[i][1], t);
         }
+    if (scene == ABANDONADO)
+        for (i = 0; i < 4; i++) {
+            if (maq[i] >= 1) snprintf(t, sizeof t, "LISTO");
+            else snprintf(t, sizeof t, "Generador %d%%", (int)(maq[i]*100));
+            cartel(pmaq[i][0], 2.8f, pmaq[i][1], t);
+        }
+    if (scene == CARRERA) {
+        snprintf(t, sizeof t, "Vuelta %d/3   Puesto %d/4", vuelta < 3 ? vuelta+1 : 3, puesto);
+        text(1, 1, blanco, t);
+        if (salida) { snprintf(t, sizeof t, "%d", salida/60 + 1); letras(228, 90, RGB(255,230,0), t, 4); }
+        text(1, 32, blanco, "X: acelerar  CUADRADO: frenar  START: menu");
+        return;
+    }
     snprintf(t, sizeof t, "%s", msg);
     text(1, 1, blanco, t);
     t[0] = 0;
@@ -2924,6 +3158,7 @@ static void hud(void)
     if (scene == PIZZA) snprintf(t, sizeof t, "Pizzas: %d  Monedas: %d  (sin fin)", puntos, monedas);
     if (scene == ESPADAS) snprintf(t, sizeof t, "Vida: %d KOs: %d/10 Espada: %s", hp, puntos, narma_e[arma]);
     if (scene == FABRICA) snprintf(t, sizeof t, "Piso %d  Corazones: %d", piso, hp);
+    if (scene == ABANDONADO) snprintf(t, sizeof t, "Tiempo: %d  Vida: %d  Habilidad: %s", timer/60, hp, hab ? "cargando" : "LISTA");
     text(1, 2, blanco, t);
     if (scene == TORRES)
         for (i = 0; i < 10; i++) if (bot[i].hp) {
