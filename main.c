@@ -44,6 +44,14 @@ static char msg[64] = "Bienvenido a RoPSP";
 typedef struct { float x, y, z, vx, vy, vz; int tipo, t, mio; } Tiro;
 static Tiro tiro[24];
 static int arma, recarga;
+static int toon, extra, monedas, llegada;
+static int veneno[10];
+static const char *narma_e[5] = { "Clasica", "Fuego", "Hielo", "Gigante", "Veneno" };
+static const int e_dano[5] = { 1, 2, 1, 2, 1 }, e_espera[5] = { 20, 38, 10, 42, 24 };
+static const float e_alcance[5] = { 2.3f, 2.3f, 2.0f, 3.5f, 2.3f };
+static const char *ntoon[4] = { "Globito", "Tacita", "Botoncito", "Florin" };
+static const char *ptoon[4] = { "Salta mas alto", "Corre mas rapido",
+    "Tiene 5 corazones", "Repara mas rapido" };
 static const char *narma[3] = { "Espada", "Bazuca", "Bombas" };
 
 static void save(void)
@@ -774,12 +782,62 @@ static void avatar(float x, float y, float z, float a, unsigned int camisa,
         box(0.6f,1.73f,1.15f, 0.42f,0.4f,0.15f, RGB(30,30,30));
     }
     if (sword == 4) box(0.75f,0.85f,0.4f, 0.45f,0.45f,0.45f, RGB(25,25,25));
+    if (sword >= 10) {   /* espadas especiales: 10+ en reposo, 20+ atacando */
+        static const unsigned int hoja[5] = { RGB(200,205,215), RGB(255,100,20),
+            RGB(120,220,255), RGB(150,150,165), RGB(80,220,60) };
+        int k = sword % 10, ataca = sword >= 20;
+        float g = k == 3 ? 0.24f : 0.13f, l = k == 3 ? 2.3f : k == 2 ? 0.9f : 1.5f;
+        box(0.75f,0.95f,0.4f, 0.4f,0.12f,0.25f, RGB(120,80,30));
+        if (ataca) box(0.75f,1.05f,0.5f + l/2, g,g,l, hoja[k]);
+        else box(0.75f,1.07f,0.4f, g,l,g, hoja[k]);
+    }
     sceGumLoadIdentity();
 }
 static void yo(float x, float y, float z, float a, int sword)
 {
     avatar(x, y, z, a, colores[perfil.camisa], colores[perfil.pantalon],
            pieles[perfil.piel], perfil.gorra, sword);
+}
+
+static void dibujar_toon(float x, float y, float z, float a, int t)
+{
+    ScePspFVector3 pos = {x, y, z};
+    static const unsigned int c[4] = { RGB(235,60,90), RGB(240,240,235), RGB(60,110,220), RGB(250,200,50) };
+    int k;
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+    sceGumTranslate(&pos);
+    sceGumRotateY(a);
+    box(-0.22f,0,0.08f, 0.3f,0.5f,0.45f, RGB(30,30,30));    /* zapatos y piernas */
+    box( 0.22f,0,0.08f, 0.3f,0.5f,0.45f, RGB(30,30,30));
+    box(0,0.5f,0, 0.7f,0.7f,0.45f, t == 1 ? RGB(90,160,200) : c[t]);
+    box(-0.55f,0.6f,0, 0.22f,0.55f,0.22f, RGB(30,30,30));
+    box( 0.55f,0.6f,0, 0.22f,0.55f,0.22f, RGB(30,30,30));
+    box(-0.55f,0.45f,0, 0.32f,0.25f,0.3f, RGB(255,255,255)); /* guantes */
+    box( 0.55f,0.45f,0, 0.32f,0.25f,0.3f, RGB(255,255,255));
+    if (t == 0) {          /* cabeza de globo */
+        box(0,1.3f,0, 1.0f,1.4f,0.9f, c[0]);
+        box(0,1.2f,0, 0.25f,0.15f,0.25f, c[0]);
+    } else if (t == 1) {   /* taza */
+        box(0,1.2f,0, 1.3f,1.1f,1.0f, c[1]);
+        box(0,2.3f,0, 1.1f,0.05f,0.85f, RGB(120,70,30));
+        box(0.85f,1.45f,0, 0.4f,0.6f,0.2f, c[1]);
+    } else if (t == 2) {   /* boton con cuatro agujeros */
+        box(0,1.2f,0, 1.4f,1.4f,0.6f, c[2]);
+        for (k = 0; k < 4; k++)
+            box((k&1) ? 0.25f : -0.25f, (k&2) ? 2.25f : 2.0f, 0.31f, 0.13f,0.13f,0.02f, RGB(20,30,80));
+    } else {               /* flor */
+        for (k = 0; k < 8; k++)
+            box(sinf(k*0.785f)*0.75f, 1.6f + cosf(k*0.785f)*0.75f, -0.05f, 0.55f,0.55f,0.2f, c[3]);
+        box(0,1.35f,0, 1.0f,1.0f,0.45f, RGB(250,235,200));
+    }
+    {   /* ojos y sonrisa */
+        float fz = t == 0 ? 0.46f : t == 1 ? 0.51f : t == 2 ? 0.31f : 0.24f;
+        box(-0.22f,1.7f,fz, 0.18f,0.35f,0.02f, RGB(0,0,0));
+        box( 0.22f,1.7f,fz, 0.18f,0.35f,0.02f, RGB(0,0,0));
+        box(0,1.45f,fz, 0.45f,0.09f,0.02f, RGB(0,0,0));
+    }
+    sceGumLoadIdentity();
 }
 
 static const Block m_lobby[] = {
@@ -805,8 +863,7 @@ static const Block m_torres[] = {
 /* orden: amarillo, rojo, verde (rivales) y azul (tu equipo) */
 static const float ptor[4][2] = { {-20,0}, {0,20}, {20,0}, {0,-20} };
 static const unsigned int ctor[4] = { RGB(245,200,30), RGB(220,50,40), RGB(60,170,60), RGB(40,110,220) };
-static const Block m_pizza[] = {
-    {0,-1,0, 22,1,18, RGB(200,180,150)},  {0,0,9, 22,5,1, RGB(180,70,60)} };
+static const Block m_pizza[] = { {0,-1,0, 24,1,20, RGB(175,95,45)} };
 #define OSC RGB(85,35,12)
 #define PISO RGB(200,140,20)
 #define NAR RGB(240,130,10)
@@ -839,7 +896,8 @@ static const Block m_fabrica[] = { {0,-1,0, 30,1,30, RGB(70,60,90)},
     {-5,0,-3, 3,3,3, RGB(100,80,130)}, {5,0,4, 3,3,3, RGB(100,80,130)} };
 
 /* estaciones de la pizzeria: masa, salsa, queso, horno, cliente */
-static const float est[5][2] = { {-8,5}, {-4,5}, {0,5}, {7,5}, {0,-6} };
+/* 0 masa, 1 salsa, 2 queso, 3 peperoni, 4 hongos, 5 horno, 6 cliente */
+static const float est[7][2] = { {-7,5}, {-3.5f,5}, {0,5}, {3.5f,5}, {7,5}, {9.5f,-1}, {0,-6} };
 static const float pmaq[4][2] = { {-11,-11}, {11,-11}, {-11,11}, {11,11} };
 
 static const Block *mapa(int *n)
@@ -877,10 +935,12 @@ static void go(int s)
     if (s == TORRES) { say("Destruye las 3 torres rivales");
         pz = -16; camDist = 13; torreMia = 20; hp = 100;
         for (i = 0; i < 3; i++) torre[i] = 8; }
-    if (s == PIZZA) { say("Toca el PAN (masa)"); timer = 120*60; }
+    if (s == PIZZA) { say("Toca el PAN"); pz = -1; camDist = 11; camPitch = 0.55f;
+        extra = rand()%3; monedas = 0; llegada = 100; }
+    memset(veneno, 0, sizeof veneno);
     if (s == ESPADAS) { say("Consigue 10 KOs. CUADRADO: atacar"); pz = -3; hp = 100;
-        for (i = 0; i < 4; i++) { bot[i].hp = 3; bot[i].x = -3 + i*2; bot[i].z = 3; } }
-    if (s == FABRICA) { say("Arregla 4 maquinas (manten CUADRADO)"); hp = 3;
+        for (i = 0; i < 4; i++) { bot[i].hp = 4; bot[i].x = -3 + i*2; bot[i].z = 3; } }
+    if (s == FABRICA) { say("Acercate a las 4 maquinas para repararlas"); hp = 3;
         for (i = 0; i < 4; i++) maq[i] = 0;
         for (i = 0; i < 3; i++) { bot[i].hp = 1; bot[i].x = -8 + i*8; bot[i].z = i == 1 ? 13 : 8; } }
 }
@@ -994,9 +1054,11 @@ static void torres(int golpe)
         if (!a->hp) continue;
         if (a->cool) a->cool--;
         /* busca el enemigo mas cercano (10 = el jugador) */
-        for (j = rival ? 6 : 0; j < (rival ? 10 : 6); j++)
-            if (bot[j].hp && (d = dist2(a->x, a->z, bot[j].x, bot[j].z)) < mejor) { mejor = d; objetivo = j; }
-        if (rival && (d = dist2(a->x, a->z, px, pz)) < mejor && fabsf(py) < 2) { mejor = d; objetivo = 10; }
+        for (j = 0; j < 10; j++)
+            if (j != i && bot[j].hp && (j < 6 ? bot[j].fase : 3) != (rival ? a->fase : 3)
+                && (d = dist2(a->x, a->z, bot[j].x, bot[j].z)) < mejor) { mejor = d; objetivo = j; }
+        /* al jugador solo si esta claramente mas cerca que los demas */
+        if (rival && (d = dist2(a->x, a->z, px, pz)*1.8f) < mejor && fabsf(py) < 2) { mejor = d; objetivo = 10; }
         if (objetivo >= 0) {
             tx = objetivo == 10 ? px : bot[objetivo].x;
             tz = objetivo == 10 ? pz : bot[objetivo].z;
@@ -1005,7 +1067,7 @@ static void torres(int golpe)
                 if (!a->cool) { disparar(a->x, 0, a->z, a->face, 1, !rival); a->cool = 150; }
                 continue;
             }
-            if (mejor < 1.4f) {
+            if (dist2(a->x, a->z, tx, tz) < 1.4f) {
                 if (!a->cool) {
                     if (objetivo == 10) hp -= 10; else herir(&bot[objetivo], 1);
                     a->cool = 45;
@@ -1045,66 +1107,106 @@ static void torres(int golpe)
     else if (torreMia <= 0) fin(0, "Cayo tu torre");
 }
 
-static const char *falta[5] = { "Toca el PAN (masa)", "Toca el TOMATE (salsa)",
-    "Toca el QUESO", "Lleva la pizza al HORNO", "Lleva la pizza al CLIENTE" };
+static const char *falta[7] = { "Toca el PAN", "Toca el TOMATE", "Toca el QUESO",
+    "Pidio PEPERONI", "Pidio HONGOS", "Lleva la pizza al HORNO", "Entrega al CLIENTE" };
+
+static int objetivo_pizza(void)   /* que puesto toca ahora */
+{
+    if (horno) return 5;
+    if (paso < 3) return paso;
+    if (paso == 3) return 3 + extra;   /* extra: 0 peperoni, 1 hongos */
+    return paso == 4 ? 5 : 6;
+}
 
 static void pizzeria(void)
 {
-    int i;
+    int i, meta;
+    timer++;
     if (horno > 1) horno--;
-    for (i = 0; i < 5; i++) {
+    if (llegada > 0) llegada--;
+    meta = objetivo_pizza();
+    for (i = 0; i < 7; i++) {
         float d = dist2(px, pz, est[i][0], est[i][1]);
-        if (d < 1.3f && d > 0.01f) {   /* los muebles son solidos */
+        if (d < 1.3f && d > 0.01f) {
             px = est[i][0] + (px - est[i][0])*1.3f/d;
             pz = est[i][1] + (pz - est[i][1])*1.3f/d;
         }
-        if (d > 1.9f || py > 1) continue;
-        if (i < 3 && paso == i) paso++;
-        else if (i == 3 && paso == 3 && !horno) horno = 180;
-        else if (i == 3 && horno == 1) { paso = 4; horno = 0; }
-        else if (i == 4 && paso == 4) { paso = 0; puntos++; }
+        if (d > 1.9f || py > 1 || i != meta) continue;
+        if (i < 3) paso++;
+        else if (i < 5) paso = 4;
+        else if (i == 5 && !horno) horno = 150;
+        else if (i == 5 && horno == 1) { paso = 5; horno = 0; }
+        else if (i == 6 && !llegada) {
+            paso = 0; puntos++; monedas += 10; llegada = 150;
+            extra = rand()%3;            /* 2 = sin extra */
+            if (puntos % 5 == 0) wins++;
+        }
+        meta = objetivo_pizza();
+        if (paso == 3 && extra == 2) { paso = 4; meta = 5; }
     }
     if (horno > 1) say("Horneando... espera");
     else if (horno == 1) say("Lista! Toca el HORNO");
-    else say(falta[paso]);
-    if (puntos >= 5) fin(1, "Gran turno en la pizzeria!");
-    else if (--timer <= 0) fin(0, "Se acabo el turno");
+    else say(falta[objetivo_pizza()]);
+}
+
+static void renacer(int i)
+{
+    Actor *a = &bot[i];
+    a->hp = 4; a->cool = 90; a->fase = 0; veneno[i] = 0;
+    a->x = (float)(rand()%8 - 4); a->z = (float)(rand()%8 - 4); a->y = 0;
 }
 
 static void espadas(int golpe)
 {
-    int i;
+    int i, j;
     for (i = 0; i < 4; i++) {
-        Actor *a = &bot[i];
-        float d = dist2(px, pz, a->x, a->z);
-        if (a->cool) a->cool--;
-        if (golpe && d < 2.3f && fabsf(a->y - py) < 1.5f) herir(a, 1);
-        if (a->hp <= 0) {
-            puntos++; a->hp = 3; a->cool = 90;
-            a->x = (float)(rand()%8 - 4); a->z = (float)(rand()%8 - 4); a->y = 0;
-            continue;
+        Actor *a = &bot[i], antes;
+        float d = dist2(px, pz, a->x, a->z), mejor, piso, tx, tz;
+        int obj = -1;          /* -1 = el jugador */
+        if (golpe && d < e_alcance[arma] && fabsf(a->y - py) < 1.5f) {
+            herir(a, e_dano[arma]);
+            if (arma == 2) a->fase = 120;       /* congelado */
+            if (arma == 4) veneno[i] = 181;
         }
-        if (d > 1.4f) {
-            Actor antes = *a;
-            float piso;
-            seguir(a, px, pz, 0.045f);
+        if (veneno[i] > 0 && --veneno[i] % 60 == 0) herir(a, 1);
+        if (a->hp <= 0) { puntos++; renacer(i); continue; }
+        if (a->fase) { a->fase--; continue; }
+        if (a->cool) a->cool--;
+        /* cada bot va por quien tenga mas cerca; al jugador con menos ganas */
+        mejor = d*1.5f; tx = px; tz = pz;
+        for (j = 0; j < 4; j++) {
+            float dj = dist2(a->x, a->z, bot[j].x, bot[j].z);
+            if (j != i && dj < mejor) { mejor = dj; obj = j; tx = bot[j].x; tz = bot[j].z; }
+        }
+        if (dist2(a->x, a->z, tx, tz) > 1.4f) {
+            antes = *a;
+            seguir(a, tx, tz, 0.045f);
             piso = suelo(a->x, a->z);
             if (piso < -50 || piso - a->y > 1.05f) { a->x = antes.x; a->z = antes.z; }
+        } else if (!a->cool) {
+            a->face = atan2f(tx - a->x, tz - a->z);
+            a->cool = 60;
+            if (obj < 0) { if (fabsf(a->y - py) < 1.5f) hp -= 8; }
+            else { herir(&bot[obj], 1); if (bot[obj].hp <= 0) renacer(obj); }
         }
-        else if (!a->cool && fabsf(a->y - py) < 1.5f) { hp -= 8; a->cool = 60; }
         a->y = suelo(a->x, a->z);
     }
     if (puntos >= 10) fin(1, "Campeon de las alturas!");
     else if (hp <= 0) fin(0, "Te derrotaron");
 }
 
-static void fabrica(int usando)
+static void fabrica(void)
 {
     int i, listas = 0;
     timer++;
     if (inv) inv--;
     for (i = 0; i < 4; i++) {
-        if (usando && maq[i] < 1 && dist2(px, pz, pmaq[i][0], pmaq[i][1]) < 2.2f) maq[i] += 1.0f/240;
+        float d = dist2(px, pz, pmaq[i][0], pmaq[i][1]);
+        if (maq[i] < 1 && d < 3) maq[i] += toon == 3 ? 1.0f/150 : 1.0f/240;
+        if (d < 1.5f && d > 0.01f) {
+            px = pmaq[i][0] + (px - pmaq[i][0])*1.5f/d;
+            pz = pmaq[i][1] + (pz - pmaq[i][1])*1.5f/d;
+        }
         if (maq[i] >= 1) listas++;
     }
     for (i = 0; i < 3; i++) {
@@ -1176,7 +1278,16 @@ static void update(SceCtrlData *pad, unsigned int pressed)
 
     if (scene < LOBBY) { menus(pressed); return; }
     if (pressed & PSP_CTRL_START) { go(MENU); say("Elige un juego"); return; }
-    if (ayuda) { if (pressed & PSP_CTRL_CROSS) ayuda = 0; return; }
+    if (ayuda) {
+        if (scene == FABRICA) {      /* elegir toon */
+            if (pressed & PSP_CTRL_LEFT) toon = (toon + 3) % 4;
+            if (pressed & PSP_CTRL_RIGHT) toon = (toon + 1) % 4;
+            face += 0.02f;
+            hp = toon == 2 ? 5 : 3;
+        }
+        if (pressed & PSP_CTRL_CROSS) { ayuda = 0; face = 0; }
+        return;
+    }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
     if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
@@ -1188,23 +1299,25 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (swing) swing--;
     if (recarga) recarga--;
     if (scene == TORRES || scene == ESPADAS) {
-        if (pressed & PSP_CTRL_SELECT) arma = (arma + 1) % 3;
-        if (arma && (pressed & PSP_CTRL_SQUARE) && !recarga) {
+        if (pressed & PSP_CTRL_SELECT) arma = (arma + 1) % (scene == ESPADAS ? 5 : 3);
+        if (scene == TORRES && arma && (pressed & PSP_CTRL_SQUARE) && !recarga) {
             disparar(px, py, pz, face, arma, 1);
             recarga = arma == 1 ? 50 : 80;
         }
     }
-    if (!arma && (pressed & PSP_CTRL_SQUARE) && !swing) { swing = 20; golpe = 1; }
+    if ((scene == ESPADAS || !arma) && (pressed & PSP_CTRL_SQUARE) && !swing) {
+        swing = scene == ESPADAS ? e_espera[arma] : 20; golpe = 1; }
 
     if (fabsf(ax) > 0.25f) r = ax;
     if (fabsf(ay) > 0.25f) f = -ay;
     if (f != 0 || r != 0) {
         float dx = sinf(camYaw)*f - cosf(camYaw)*r;
         float dz = cosf(camYaw)*f + sinf(camYaw)*r;
-        px += dx * 0.13f; pz += dz * 0.13f;
+        float vel = (scene == FABRICA && toon == 1) ? 0.17f : 0.13f;
+        px += dx * vel; pz += dz * vel;
         face = atan2f(dx, dz);
     }
-    if ((pressed & PSP_CTRL_CROSS) && ground) vy = 0.28f;
+    if ((pressed & PSP_CTRL_CROSS) && ground) vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f;
     vy -= 0.012f;
     oldY = py;
     py += vy;
@@ -1253,7 +1366,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case TORRES: proyectiles(); torres(golpe); break;
     case PIZZA: pizzeria(); break;
     case ESPADAS: proyectiles(); espadas(golpe); break;
-    case FABRICA: fabrica((b & PSP_CTRL_SQUARE) != 0); break;
+    case FABRICA: fabrica(); break;
     }
 }
 
@@ -1339,21 +1452,41 @@ static void draw(void)
                    i % 3 == 0 ? 3 : bot[i].cool > 30 ? 2 : 1);
     }
     if (scene == PIZZA) {
-        int meta = horno ? 3 : paso;
-        for (i = 0; i < 3; i++) {   /* mesas con su ingrediente encima */
-            comidacaja(est[i][0], 0, est[i][1], 2,1,1.5f, i);
-            comidacaja(est[i][0], 1, est[i][1], 1,1,1, i);
+        static const unsigned int camisas[4] = { RGB(40,160,70), RGB(200,40,40), RGB(150,60,180), RGB(40,40,40) };
+        int meta = objetivo_pizza(), k;
+        float cx = -llegada*0.07f;
+        comidacaja(0, 0, 9.5f, 24,6,1, 3);                    /* paredes de ladrillo */
+        comidacaja(-12, 0, 0, 1,6,19, 3);
+        comidacaja(12, 0, 0, 1,6,19, 3);
+        box(0, 2.6f, 8.95f, 8,2.4f,0.1f, RGB(200,40,40));     /* cartel de menu */
+        box(0, 2.8f, 8.88f, 7.4f,2.0f,0.1f, RGB(250,240,225));
+        box(-7.5f, 3, 8.9f, 3,2.4f,0.1f, RGB(30,90,200));
+        box( 7.5f, 3, 8.9f, 3,2.4f,0.1f, RGB(240,190,30));
+        box(0, 0, 5.4f, 17.5f,0.9f,1.2f, RGB(100,55,25));     /* mostrador largo */
+        for (i = 0; i < 5; i++) {                             /* bandejas */
+            float x = est[i][0];
+            box(x, 0.9f, 5, 2.2f,0.2f,1.6f, RGB(190,195,200));
+            if (i < 3) comidacaja(x, 1.1f, 5, 1.4f,0.6f,1.1f, i);
+            else for (k = 0; k < 6; k++)
+                box(x - 0.6f + (k%3)*0.6f, 1.1f, 4.7f + (k/3)*0.6f, 0.45f, i == 3 ? 0.15f : 0.4f, 0.45f,
+                    i == 3 ? RGB(170,30,25) : RGB(225,205,170));
         }
-        comidacaja(est[3][0], 0, est[3][1], 2.4f,2.4f,1.6f, 3);      /* horno */
-        box(est[3][0], 0.7f, est[3][1]-0.82f, 1.3f,0.9f,0.05f,
+        comidacaja(est[5][0], 0, est[5][1], 2,2.6f,2.2f, 3);  /* horno */
+        box(est[5][0]-1.02f, 0.7f, est[5][1], 0.05f,1,1.4f,
             horno > 1 ? RGB(255,130,20) : RGB(30,30,30));
-        if (horno == 1) dibujar_pizza(est[3][0], 2.45f, est[3][1], 3);
-        box(est[4][0], 0, est[4][1], 3,1,1.2f, RGB(140,90,50));      /* mostrador */
-        avatar(0,0,-7.5f, 0, RGB(40,160,70), RGB(60,60,60), pieles[1], 0, 0);
-        if (paso && !horno) dibujar_pizza(px, py+2.8f, pz, paso);
-        /* flecha que salta sobre lo que toca usar */
-        {
-            float y = 3.6f + fabsf(sinf(timer*0.08f));
+        if (horno == 1) dibujar_pizza(est[5][0], 2.65f, est[5][1], 3);
+        box(est[6][0], 0, est[6][1], 3,1,1.2f, RGB(140,90,50));
+        avatar(cx, 0, -7.7f, llegada ? 1.57f : 0, camisas[puntos%4], RGB(60,60,60),
+               pieles[puntos%4], puntos&1, 0);
+        if (paso && !horno) {
+            dibujar_pizza(px, py+2.8f, pz, paso > 3 ? 3 : paso);
+            if (paso >= 4 && extra < 2)
+                for (k = 0; k < 4; k++)
+                    box(px + ((k&1) ? 0.25f : -0.25f), py+3.12f, pz + ((k&2) ? 0.25f : -0.25f),
+                        0.22f,0.08f,0.22f, extra == 0 ? RGB(170,30,25) : RGB(225,205,170));
+        }
+        {   /* flecha */
+            float y = 3.2f + fabsf(sinf(timer*0.08f));
             box(est[meta][0], y+0.4f, est[meta][1], 0.35f,0.8f,0.35f, RGB(40,230,60));
             box(est[meta][0], y+0.2f, est[meta][1], 0.9f,0.25f,0.9f, RGB(40,230,60));
             box(est[meta][0], y, est[meta][1], 0.45f,0.2f,0.45f, RGB(40,230,60));
@@ -1376,8 +1509,9 @@ static void draw(void)
                 0.45f,0.45f,0.1f, RGB(255,240,240));
         }
     }
-    if (!(inv & 8))
-        yo(px, py, pz, face, (scene == ESPADAS || scene == TORRES) ? (arma ? arma + 2 : swing > 8 ? 2 : 1) : 0);
+    if (scene == FABRICA) { if (!(inv & 8)) dibujar_toon(px, py, pz, face, toon); }
+    else if (!(inv & 8))
+        yo(px, py, pz, face, scene == ESPADAS ? (swing > 8 ? 20 : 10) + arma : scene == TORRES ? (arma ? arma + 2 : swing > 8 ? 2 : 1) : 0);
     if (scene == ESPADAS || scene == TORRES)
         for (i = 0; i < 24; i++) {
             const Tiro *p = &tiro[i];
@@ -1389,7 +1523,13 @@ static void draw(void)
                 box(p->x, p->y - r/2, p->z, r, r, r, (p->t & 2) ? RGB(255,220,40) : RGB(255,120,20));
             }
         }
-    if (ayuda) { rect(80, 50, 320, 150, RGB(255,255,255)); rect(80, 50, 320, 8, RGB(0,85,170)); }
+    if (ayuda && scene == FABRICA) {
+        rect(12, 40, 290, 200, RGB(255,255,255)); rect(12, 40, 290, 8, RGB(0,85,170));
+        rect(314, 50, 154, 170, RGB(190,215,245));
+        sceGuClear(GU_DEPTH_BUFFER_BIT);
+        camara(1.9f, 0, 0, 0, 0.1f, 5.5f);
+        dibujar_toon(-1.4f, 0, 0, face + 3.14159f, toon);
+    } else if (ayuda) { rect(80, 50, 320, 150, RGB(255,255,255)); rect(80, 50, 320, 8, RGB(0,85,170)); }
 }
 
 /* escribe un cartel sobre un punto del mundo */
@@ -1411,7 +1551,7 @@ static const char *guia[6][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Caen meteoritos. Las sombras", "avisan donde van a caer.", "Sobrevive 30 segundos." },
   { "GUERRA DE TORRES", "Eres el equipo AZUL. Cruza los", "puentes y golpea (CUADRADO) las", "otras 3 torres. Cuida la tuya." },
-  { "PIZZERIA", "Toca: PAN, TOMATE, QUESO, HORNO", "y lleva la pizza al CLIENTE.", "Sigue la flecha verde. Haz 5." },
+  { "PIZZERIA (sin fin)", "Arma lo que pide el cliente,", "horneala y entregala.", "Sigue la flecha verde." },
   { "SWORD FIGHT ON THE HEIGHTS", "Ataca con CUADRADO. Sube a las", "plataformas. Consigue 10 KOs.", "No te quedes sin vida." },
   { "FABRICA DE MONSTRUOS", "Manten CUADRADO junto a las 4", "maquinas. Huye de los monstruos", "y vuelve al centro dorado." } };
 
@@ -1446,6 +1586,17 @@ static void hud(void)
         }
         return;
     }
+    if (ayuda && scene == FABRICA) {
+        text(3, 7, negro, "FABRICA DE MONSTRUOS");
+        text(3, 10, negro, "Acercate a las 4 maquinas y");
+        text(3, 12, negro, "huye. Luego ve al centro.");
+        snprintf(t, sizeof t, "Toon:  < %s >", ntoon[toon]);
+        text(3, 17, RGB(0,85,170), t);
+        text(3, 19, negro, ptoon[toon]);
+        text(3, 23, negro, "Cruceta izq/der: elegir");
+        text(3, 26, RGB(170,0,0), "Pulsa X para jugar");
+        return;
+    }
     if (ayuda) {
         for (i = 0; i < 4; i++) text(12, 8 + i*3, negro, guia[scene - OBBY][i]);
         text(12, 21, negro, "Stick: moverte  X: saltar");
@@ -1463,18 +1614,25 @@ static void hud(void)
         }
     }
     if (scene == PIZZA) {
-        static const char *e[5] = { "PAN", "TOMATE", "QUESO", "HORNO", "CLIENTE" };
-        for (i = 0; i < 5; i++) cartel(est[i][0], i == 4 ? 3 : 2.8f, est[i][1], e[i]);
+        static const char *e[7] = { "PAN", "TOMATE", "QUESO", "PEPERONI", "HONGOS", "HORNO", "CLIENTE" };
+        static const char *ped[3] = { "Quiero PEPERONI!", "Quiero HONGOS!", "Solo QUESO!" };
+        for (i = 0; i < 7; i++) cartel(est[i][0], i < 5 ? 2.2f : i == 5 ? 3.2f : 1.4f, est[i][1], e[i]);
+        if (!llegada) cartel(0, 3.4f, -7.7f, ped[extra]);
+        cartel(0, 4.3f, 8.8f, "MENU: PIZZAS");
     }
     if (scene == FABRICA)
-        for (i = 0; i < 4; i++) cartel(pmaq[i][0], 3.5f, pmaq[i][1], maq[i] >= 1 ? "Lista" : "Maquina");
+        for (i = 0; i < 4; i++) {
+            if (maq[i] >= 1) snprintf(t, sizeof t, "LISTA");
+            else snprintf(t, sizeof t, "Maquina %d%%", (int)(maq[i]*100));
+            cartel(pmaq[i][0], 3.5f, pmaq[i][1], t);
+        }
     snprintf(t, sizeof t, "%s", msg);
     text(1, 1, blanco, t);
     t[0] = 0;
     if (scene == DESASTRE) snprintf(t, sizeof t, "Tiempo: %d", timer/60);
     if (scene == TORRES) snprintf(t, sizeof t, "Vida: %d  Torre: %d  Arma: %s", hp, torreMia, narma[arma]);
-    if (scene == PIZZA) snprintf(t, sizeof t, "Pizzas: %d/5  Tiempo: %d", puntos, timer/60);
-    if (scene == ESPADAS) snprintf(t, sizeof t, "Vida: %d KOs: %d/10 Arma: %s", hp, puntos, narma[arma]);
+    if (scene == PIZZA) snprintf(t, sizeof t, "Pizzas: %d  Monedas: %d  (sin fin)", puntos, monedas);
+    if (scene == ESPADAS) snprintf(t, sizeof t, "Vida: %d KOs: %d/10 Espada: %s", hp, puntos, narma_e[arma]);
     if (scene == FABRICA) snprintf(t, sizeof t, "Vidas: %d", hp);
     text(1, 2, blanco, t);
     if (scene == TORRES)
