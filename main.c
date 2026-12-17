@@ -37,7 +37,11 @@ static struct { int camisa, pantalon, piel, gorra; char nombre[13]; } perfil = {
 static float px, py, pz, vy, face, camYaw, camPitch = 0.45f, camDist = 9;
 static int ground, scene = MENU, wins, sel, letra;
 static Actor bot[10];
-static float mx[8], my[8], mz[8], maq[4];
+static float mx[8], my[8], mz[8], maq[6];
+static int sel_des, sel_map, record, piso, nmaq = 4, nmon = 3, turbo, reloj;
+typedef struct { float x, z; int tipo, activo; } Objeto;
+static Objeto obj[3];
+static float anim_espada = -1;
 static int timer, hp, puntos, swing, paso, horno, torreMia, torre[3], inv, ayuda;
 static char msg[64] = "Bienvenido a RoPSP";
 
@@ -887,24 +891,77 @@ static const short oof_pcm[13271] = {
 -599,-573,-570,-578,-582,-573,-564,-571,-576,-565,-545,-525,-512,-513,-513,-508,
 -514,-535,-558,-569,-564,-549,-525};
 
-/* sonido al morir: un hilo aparte para no frenar el juego */
-static volatile int sonar;
-static void oof(void) { sonar = 1; }
+/* sonidos: el "oof" y efectos generados al arrancar, mezclados en un hilo */
+enum { S_OOF, S_BOOM, S_ESPADA, S_COHETE, S_TOMA, S_DING, S_SALTO, S_TRUENO, S_VIENTO, S_CURA, S_GANA, S_CLICK, S_N };
+static short banco[44100*5];
+static const short *s_dat[S_N];
+static int s_len[S_N];
+static volatile int voz_id[6], voz_pos[6];   /* voz_id: sonido+1, 0 = libre */
+
+static void snd(int id)
+{
+    int i;
+    for (i = 0; i < 6; i++) if (!voz_id[i]) { voz_pos[i] = 0; voz_id[i] = id + 1; return; }
+}
+static void oof(void) { snd(S_OOF); }
+
+static void crear_sonidos(void)
+{
+    static const float dur[S_N] = { 0, 0.7f, 0.18f, 0.35f, 0.12f, 0.45f, 0.15f, 1.0f, 0.8f, 0.4f, 0.7f, 0.04f };
+    short *p = banco;
+    unsigned int azar = 12345;
+    int id, i;
+    s_dat[S_OOF] = oof_pcm;
+    s_len[S_OOF] = sizeof(oof_pcm)/sizeof(oof_pcm[0]);
+    for (id = 1; id < S_N; id++) {
+        int n = (int)(dur[id]*44100);
+        float grave = 0, fase = 0;
+        for (i = 0; i < n; i++) {
+            float t = i/44100.0f, x = i/(float)n, f = 0, v = 0, ruido;
+            azar = azar*1103515245u + 12345u;
+            ruido = ((azar >> 16) & 32767)/16384.0f - 1;
+            switch (id) {
+            case S_BOOM:   grave += (ruido - grave)*0.06f; v = grave*4*(1-x)*(1-x); break;
+            case S_ESPADA: grave += (ruido - grave)*(0.1f + 0.6f*x); v = (ruido - grave)*sinf(x*3.14159f)*0.6f; break;
+            case S_COHETE: grave += (ruido - grave)*0.2f; v = grave*1.5f*(1-x); break;
+            case S_TOMA:   f = x < 0.5f ? 660 : 990; v = 0.5f*(1-x); break;
+            case S_DING:   f = 1320; v = 0.5f*(1-x)*(1-x); break;
+            case S_SALTO:  f = 250 + 500*x; v = 0.4f*(1-x); break;
+            case S_TRUENO: grave += (ruido - grave)*0.02f; v = (grave*7 + (t < 0.08f ? ruido : 0))*(1-x); break;
+            case S_VIENTO: grave += (ruido - grave)*0.03f; v = grave*2.5f*sinf(x*3.14159f); break;
+            case S_CURA:   f = x < 0.33f ? 523 : x < 0.66f ? 659 : 784; v = 0.45f; break;
+            case S_GANA:   f = x < 0.25f ? 523 : x < 0.5f ? 659 : x < 0.75f ? 784 : 1046; v = 0.45f*(1 - x*0.5f); break;
+            default:       f = 1500; v = 0.3f*(1-x); break;
+            }
+            if (f > 0) { fase += f*6.28318f/44100; v *= sinf(fase); }
+            if (v > 1) v = 1;
+            if (v < -1) v = -1;
+            p[i] = (short)(v*22000);
+        }
+        s_dat[id] = p; s_len[id] = n; p += n;
+    }
+}
+
 static int hilo_sonido(SceSize args, void *argp)
 {
-    static short __attribute__((aligned(64))) buf[1024];
+    static short __attribute__((aligned(64))) buf[2][1024];
     int canal = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, 1024, PSP_AUDIO_FORMAT_MONO);
-    int total = sizeof(oof_pcm)/sizeof(oof_pcm[0]);
+    int b = 0;
     if (canal < 0) return 0;
     for (;;) {
-        int pos;
-        if (!sonar) { sceKernelDelayThread(10000); continue; }
-        sonar = 0;
-        for (pos = 0; pos < total && !sonar; pos += 1024) {
-            int i;
-            for (i = 0; i < 1024; i++) buf[i] = pos+i < total ? oof_pcm[pos+i] : 0;
-            sceAudioOutputBlocking(canal, PSP_AUDIO_VOLUME_MAX, buf);
+        int i, k;
+        b ^= 1;
+        for (i = 0; i < 1024; i++) {
+            int m = 0;
+            for (k = 0; k < 6; k++) {
+                int id = voz_id[k] - 1;
+                if (id < 0) continue;
+                if (voz_pos[k] >= s_len[id]) { voz_id[k] = 0; continue; }
+                m += s_dat[id][voz_pos[k]++];
+            }
+            buf[b][i] = m > 32767 ? 32767 : m < -32768 ? -32768 : m;
         }
+        sceAudioOutputBlocking(canal, PSP_AUDIO_VOLUME_MAX, buf[b]);
     }
     return 0;
 }
@@ -1635,21 +1692,29 @@ static void avatar(float x, float y, float z, float a, unsigned int camisa,
         box(0,2.4f,0, 0.68f,0.2f,0.68f, camisa);
         box(0,2.4f,0.45f, 0.6f,0.06f,0.3f, camisa);
     }
-    if (sword == 1) box(0.75f,1.0f,0.4f, 0.12f,1.4f,0.12f, RGB(200,205,215));
-    if (sword == 2) box(0.75f,1.1f,0.9f, 0.12f,0.12f,1.6f, RGB(255,255,255));
     if (sword == 3) {   /* bazuca */
         box(0.6f,1.75f,0.2f, 0.35f,0.35f,1.8f, RGB(70,90,50));
         box(0.6f,1.73f,1.15f, 0.42f,0.4f,0.15f, RGB(30,30,30));
     }
     if (sword == 4) box(0.75f,0.85f,0.4f, 0.45f,0.45f,0.45f, RGB(25,25,25));
-    if (sword >= 10) {   /* espadas especiales: 10+ en reposo, 20+ atacando */
-        static const unsigned int hoja[5] = { RGB(200,205,215), RGB(255,100,20),
-            RGB(120,220,255), RGB(150,150,165), RGB(80,220,60) };
-        int k = sword % 10, ataca = sword >= 20;
-        float g = k == 3 ? 0.24f : 0.13f, l = k == 3 ? 2.3f : k == 2 ? 0.9f : 1.5f;
-        box(0.75f,0.95f,0.4f, 0.4f,0.12f,0.25f, RGB(120,80,30));
-        if (ataca) box(0.75f,1.05f,0.5f + l/2, g,g,l, hoja[k]);
-        else box(0.75f,1.07f,0.4f, g,l,g, hoja[k]);
+    if (sword == 1 || sword == 2 || sword >= 10) {
+        static const unsigned int hoja[5] = { RGB(215,220,230), RGB(255,100,20),
+            RGB(120,220,255), RGB(160,160,180), RGB(80,220,60) };
+        int k = sword >= 10 ? sword % 10 : 0, ataca = sword == 2 || sword >= 20, j;
+        float ancho = k == 3 ? 0.36f : 0.22f, largo = k == 3 ? 2.0f : k == 2 ? 0.8f : 1.4f;
+        ScePspFVector3 mano = { 0.75f, 1.05f, 0.35f };
+        unsigned int c = hoja[k], oro = RGB(230,180,40);
+        sceGumTranslate(&mano);
+        sceGumRotateX(anim_espada >= 0 ? anim_espada : ataca ? 1.7f : 0.35f);
+        box(0,-0.32f,0, 0.16f,0.12f,0.16f, oro);                 /* pomo */
+        box(0,-0.2f,0, 0.11f,0.34f,0.11f, RGB(90,55,25));        /* mango */
+        box(0,0.14f,0, 0.62f,0.11f,0.18f, oro);                  /* guarda */
+        box(-0.33f,0.14f,0, 0.08f,0.2f,0.18f, oro);
+        box( 0.33f,0.14f,0, 0.08f,0.2f,0.18f, oro);
+        box(0,0.25f,0, ancho,largo,0.07f, c);                    /* hoja */
+        box(0,0.3f,0, 0.04f,largo*0.8f,0.09f, RGB(255,255,255)); /* brillo */
+        for (j = 0; j < 3; j++)                                  /* punta */
+            box(0,0.25f+largo+j*0.09f,0, ancho*(0.75f - j*0.25f),0.09f,0.07f, c);
     }
     sceGumLoadIdentity();
 }
@@ -1776,7 +1841,7 @@ static const Block m_fabrica[] = { {0,-1,0, 30,1,30, RGB(70,60,90)},
 /* estaciones de la pizzeria: masa, salsa, queso, horno, cliente */
 /* 0 masa, 1 salsa, 2 queso, 3 peperoni, 4 hongos, 5 horno, 6 cliente */
 static const float est[7][2] = { {-7,5}, {-3.5f,5}, {0,5}, {3.5f,5}, {7,5}, {9.5f,-1}, {0,-6} };
-static const float pmaq[4][2] = { {-11,-11}, {11,-11}, {-11,11}, {11,11} };
+static const float pmaq[6][2] = { {-11,-11}, {11,-11}, {-11,11}, {11,11}, {0,-12}, {0,12} };
 
 static const Block *mapa(int *n)
 {
@@ -1789,8 +1854,8 @@ static const Block *mapa(int *n)
     case ESPADAS: M(m_alturas)
     case FABRICA: M(m_fabrica)
     default:
-        if (ronda%3 == 1) M(m_ciudad)
-        if (ronda%3 == 2) M(m_montana)
+        if (sel_map == 1) M(m_ciudad)
+        if (sel_map == 2) M(m_montana)
         M(m_isla)
     }
 }
@@ -1800,6 +1865,7 @@ static void meteor(int i)
     mx[i] = (rand()%18) - 9; mz[i] = (rand()%18) - 9; my[i] = 15 + rand()%25;
 }
 
+static void nuevo_piso(void);
 static void go(int s)
 {
     int i;
@@ -1812,12 +1878,12 @@ static void go(int s)
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
     if (s == DESASTRE) {
-        desastre = ronda % 4; timer = 30*60; agua = -0.8f; ahogo = 0; rayo_t = 90;
+        desastre = sel_des; timer = 0; puntos = 0; agua = -0.8f; ahogo = 0; rayo_t = 90;
         viento_x = viento_z = 0;
-        snprintf(msg, sizeof msg, "%s en %s", ndes[desastre], nmapa[ronda%3]);
+        snprintf(msg, sizeof msg, "%s en %s: aguanta 30 s", ndes[desastre], nmapa[sel_map]);
         for (i = 0; i < 8; i++) meteor(i);
-        if (ronda%3 == 2) pz = -12;
-        if (ronda%3 == 0) pz = -3; }
+        if (sel_map == 2) pz = -12;
+        if (sel_map == 0) pz = -3; }
     if (s == TORRES) { say("Destruye las 3 torres rivales");
         pz = -16; camDist = 13; torreMia = 20; hp = 100;
         for (i = 0; i < 3; i++) torre[i] = 8; }
@@ -1826,16 +1892,31 @@ static void go(int s)
     memset(veneno, 0, sizeof veneno);
     if (s == ESPADAS) { say("Consigue 10 KOs. CUADRADO: atacar"); pz = -3; hp = 100;
         for (i = 0; i < 4; i++) { bot[i].hp = 4; bot[i].x = -3 + i*2; bot[i].z = 3; } }
-    if (s == FABRICA) { say("Acercate a las 4 maquinas para repararlas"); hp = 3;
+    if (s == FABRICA) { say("Acercate a las 4 maquinas para repararlas"); hp = toon == 2 ? 5 : 3;
         for (i = 0; i < 4; i++) maq[i] = 0;
-        for (i = 0; i < 3; i++) { bot[i].hp = 1; bot[i].x = -8 + i*8; bot[i].z = i == 1 ? 13 : 8; } }
+        piso = 1; nuevo_piso(); }
+}
+
+static void nuevo_piso(void)
+{
+    int i;
+    nmaq = piso < 3 ? 3 + piso : 6;
+    nmon = piso < 6 ? 2 + piso : 8;
+    for (i = 0; i < 6; i++) maq[i] = 0;
+    for (i = 0; i < nmon; i++) {
+        bot[i].hp = 1; bot[i].x = -12 + (i%4)*8; bot[i].z = i < 4 ? 13 : 7; }
+    for (i = 0; i < 3; i++) {
+        obj[i].x = (float)(rand()%9 - 4)*2; obj[i].z = (float)(rand()%5 - 2)*2 + (i-1)*5;
+        obj[i].tipo = i; obj[i].activo = 1;
+    }
+    px = pz = py = vy = 0; inv = 120; turbo = reloj = 0;
+    snprintf(msg, sizeof msg, "Piso %d: repara %d maquinas", piso, nmaq);
 }
 
 static void fin(int gano, const char *t)
 {
     int juego = scene, a = arma;
-    if (gano) wins++; else oof();
-    if (juego == DESASTRE) ronda++;
+    if (gano) { wins++; snd(S_GANA); } else oof();
     go(juego); arma = a; ayuda = 0;
     say(t);
 }
@@ -1868,6 +1949,7 @@ static void disparar(float x, float y, float z, float a, int tipo, int mio)
         float v = tipo == 1 ? 0.3f : 0.14f;
         tiro[i] = (Tiro){ x + sinf(a)*0.8f, y + 1.6f, z + cosf(a)*0.8f,
             sinf(a)*v, tipo == 2 ? 0.2f : 0, cosf(a)*v, tipo, tipo == 1 ? 70 : 90, mio };
+        snd(tipo == 1 ? S_COHETE : S_SALTO);
         return;
     }
 }
@@ -1890,6 +1972,7 @@ static void explotar(Tiro *p)
     }
     if (!p->mio && dist2(p->x, p->z, px, pz) < r && fabsf(py + 1 - p->y) < 3) hp -= 25;
     p->tipo = 3; p->t = 15;
+    snd(S_BOOM);
 }
 
 static void proyectiles(void)
@@ -2021,12 +2104,12 @@ static void pizzeria(void)
             pz = est[i][1] + (pz - est[i][1])*1.3f/d;
         }
         if (d > 1.9f || py > 1 || i != meta) continue;
-        if (i < 3) paso++;
-        else if (i < 5) paso = 4;
-        else if (i == 5 && !horno) horno = 150;
-        else if (i == 5 && horno == 1) { paso = 5; horno = 0; }
+        if (i < 3) { paso++; snd(S_TOMA); }
+        else if (i < 5) { paso = 4; snd(S_TOMA); }
+        else if (i == 5 && !horno) { horno = 150; snd(S_CLICK); }
+        else if (i == 5 && horno == 1) { paso = 5; horno = 0; snd(S_TOMA); }
         else if (i == 6 && !llegada) {
-            paso = 0; puntos++; monedas += 10; llegada = 150;
+            paso = 0; puntos++; monedas += 10; llegada = 150; snd(S_DING);
             extra = rand()%3;            /* 2 = sin extra */
             if (puntos % 5 == 0) wins++;
         }
@@ -2086,12 +2169,19 @@ static void espadas(int golpe)
 
 static void fabrica(void)
 {
+    int maximo = toon == 2 ? 5 : 3;
     int i, listas = 0;
     timer++;
     if (inv) inv--;
-    for (i = 0; i < 4; i++) {
+    if (turbo) turbo--;
+    if (reloj) reloj--;
+    for (i = 0; i < nmaq; i++) {
         float d = dist2(px, pz, pmaq[i][0], pmaq[i][1]);
-        if (maq[i] < 1 && d < 3) maq[i] += toon == 3 ? 1.0f/150 : 1.0f/240;
+        if (maq[i] < 1 && d < 3) {
+            maq[i] += toon == 3 ? 1.0f/150 : 1.0f/240;
+            if (maq[i] >= 1) snd(S_DING);
+            else if (timer % 30 == 0) snd(S_CLICK);
+        }
         if (d < 1.5f && d > 0.01f) {
             px = pmaq[i][0] + (px - pmaq[i][0])*1.5f/d;
             pz = pmaq[i][1] + (pz - pmaq[i][1])*1.5f/d;
@@ -2099,16 +2189,27 @@ static void fabrica(void)
         if (maq[i] >= 1) listas++;
     }
     for (i = 0; i < 3; i++) {
+        if (!obj[i].activo || dist2(px, pz, obj[i].x, obj[i].z) > 1.3f) continue;
+        if (obj[i].tipo == 0) {
+            if (hp >= maximo) continue;        /* se guarda para despues */
+            hp++; say("Botiquin: +1 corazon");
+        } else if (obj[i].tipo == 1) { turbo = 8*60; say("Refresco: corres mas rapido"); }
+        else { reloj = 5*60; say("Reloj: monstruos congelados"); }
+        obj[i].activo = 0; snd(S_CURA);
+    }
+    for (i = 0; i < nmon && !reloj; i++) {
         Actor *a = &bot[i];
-        if (dist2(px, pz, a->x, a->z) < 9) seguir(a, px, pz, 0.06f + listas*0.008f);
-        else seguir(a, pmaq[(timer/300 + i)%4][0], pmaq[(timer/300 + i)%4][1], 0.04f);
-        if (!inv && dist2(px, pz, a->x, a->z) < 1.1f && py < 2) { hp--; inv = 120; say("Te atraparon!"); }
+        float v = 0.05f + piso*0.005f + listas*0.004f;
+        if (v > 0.11f) v = 0.11f;
+        if (dist2(px, pz, a->x, a->z) < 9) seguir(a, px, pz, v);
+        else seguir(a, pmaq[(timer/300 + i)%nmaq][0], pmaq[(timer/300 + i)%nmaq][1], 0.04f);
+        if (!inv && dist2(px, pz, a->x, a->z) < 1.1f && py < 2) { hp--; inv = 120; say("Te atraparon!"); snd(S_BOOM); }
     }
-    if (listas == 4) {
+    if (hp <= 0) { fin(0, "Los monstruos ganaron. Piso 1"); return; }
+    if (listas == nmaq) {
         say("Corre al ascensor (centro)");
-        if (dist2(px, pz, 0, 0) < 1.5f) fin(1, "Escapaste de la fabrica!");
+        if (dist2(px, pz, 0, 0) < 1.5f) { piso++; wins++; snd(S_GANA); nuevo_piso(); }
     }
-    if (hp <= 0) fin(0, "Los monstruos ganaron");
 }
 
 static const char abc[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
@@ -2161,7 +2262,7 @@ static void menus(unsigned int p)
 static void desastres(void)
 {
     int i;
-    float t = (30*60 - timer)/60.0f;
+    float t = timer/60.0f;
     if (desastre == 0) {
         for (i = 0; i < 8; i++) {
             my[i] -= 0.25f;
@@ -2191,7 +2292,14 @@ static void desastres(void)
         }
     }
     if (py < -8) { fin(0, "Te caiste del mapa"); return; }
-    if (--timer <= 0) fin(1, "Sobreviviste! Siguiente desastre");
+    timer++;
+    if (timer == 30*60) { puntos += 100; wins++; snd(S_GANA); say("Superaste el tiempo! +100 puntos"); }
+    else if (timer > 30*60 && timer % 60 == 0) puntos++;
+    if (puntos > record) record = puntos;
+    if (desastre == 0 && timer % 40 == 0) snd(S_BOOM);
+    if (desastre == 1 && timer % 45 == 1) snd(S_VIENTO);
+    if (desastre == 2 && timer % 90 == 1) snd(S_VIENTO);
+    if (desastre == 3 && rayo_t == 1) snd(S_TRUENO);
 }
 
 static void update(SceCtrlData *pad, unsigned int pressed)
@@ -2202,7 +2310,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     unsigned int b = pad->Buttons;
     const Block *map;
 
-    if (scene < LOBBY) { menus(pressed); return; }
+    if (scene < LOBBY) { if (pressed) snd(S_CLICK); menus(pressed); return; }
     if (pressed & PSP_CTRL_START) { go(MENU); say("Elige un juego"); return; }
     if (ayuda) {
         if (scene == FABRICA) {      /* elegir toon */
@@ -2210,6 +2318,14 @@ static void update(SceCtrlData *pad, unsigned int pressed)
             if (pressed & PSP_CTRL_RIGHT) toon = (toon + 1) % 4;
             face += 0.02f;
             hp = toon == 2 ? 5 : 3;
+        }
+        if (scene == DESASTRE) {
+            int antes = sel_des*4 + sel_map;
+            if (pressed & PSP_CTRL_LEFT) sel_des = (sel_des + 3) % 4;
+            if (pressed & PSP_CTRL_RIGHT) sel_des = (sel_des + 1) % 4;
+            if (pressed & PSP_CTRL_UP) sel_map = (sel_map + 2) % 3;
+            if (pressed & PSP_CTRL_DOWN) sel_map = (sel_map + 1) % 3;
+            if (antes != sel_des*4 + sel_map) { go(DESASTRE); snd(S_CLICK); }
         }
         if (pressed & PSP_CTRL_CROSS) { ayuda = 0; face = 0; }
         return;
@@ -2232,7 +2348,8 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         }
     }
     if ((scene == ESPADAS || !arma) && (pressed & PSP_CTRL_SQUARE) && !swing) {
-        swing = scene == ESPADAS ? e_espera[arma] : 20; golpe = 1; }
+        swing = scene == ESPADAS ? e_espera[arma] : 20; golpe = 1;
+        if (scene == ESPADAS || scene == TORRES) snd(S_ESPADA); }
 
     if (fabsf(ax) > 0.25f) r = ax;
     if (fabsf(ay) > 0.25f) f = -ay;
@@ -2240,10 +2357,11 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         float dx = sinf(camYaw)*f - cosf(camYaw)*r;
         float dz = cosf(camYaw)*f + sinf(camYaw)*r;
         float vel = (scene == FABRICA && toon == 1) ? 0.17f : 0.13f;
+        if (scene == FABRICA && turbo) vel += 0.05f;
         px += dx * vel; pz += dz * vel;
         face = atan2f(dx, dz);
     }
-    if ((pressed & PSP_CTRL_CROSS) && ground) vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f;
+    if ((pressed & PSP_CTRL_CROSS) && ground) { vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f; snd(S_SALTO); }
     vy -= 0.012f;
     oldY = py;
     py += vy;
@@ -2282,7 +2400,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
             const Block *k = &m_lobby[i+1];
             float d = dist2(px, pz, k->x, k->z);
             if (d < 4) say(nombres[i]);
-            if (d < 1.3f && py < 3) { go(OBBY + i); return; }
+            if (d < 1.3f && py < 3) { snd(S_TOMA); go(OBBY + i); return; }
         }
         break;
     case OBBY:
@@ -2375,7 +2493,11 @@ static void draw(void)
     map = mapa(&n);
     if (scene == LOBBY) mundo_infinito();
     for (i = scene == LOBBY ? 1 : 0; i < n; i++)
-        caja(map[i].x, map[i].y, map[i].z, map[i].w, map[i].h, map[i].d, map[i].color, 1);
+        {
+        static const unsigned int cpiso[4] = { RGB(70,60,90), RGB(60,90,90), RGB(100,60,50), RGB(50,70,110) };
+        caja(map[i].x, map[i].y, map[i].z, map[i].w, map[i].h, map[i].d,
+             scene == FABRICA && i == 0 ? cpiso[(piso-1)%4] : map[i].color, 1);
+    }
 
     if (scene == DESASTRE && desastre == 1)      /* escombros volando */
         for (i = 0; i < 30; i++) {
@@ -2460,12 +2582,26 @@ static void draw(void)
             avatar(bot[i].x, bot[i].y, bot[i].z, bot[i].face, colores[(i+1)%4], colores[2],
                    pieles[i%4], 0, bot[i].cool > 45 ? 2 : 1);
     if (scene == FABRICA) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 3; i++) if (obj[i].activo) {
+            float x = obj[i].x, z = obj[i].z, y = 0.4f + 0.2f*sinf(timer*0.08f);
+            if (obj[i].tipo == 0) {        /* botiquin */
+                box(x,y,z, 0.9f,0.6f,0.6f, RGB(250,250,250));
+                box(x,y+0.6f,z, 0.5f,0.04f,0.14f, RGB(220,30,30));
+                box(x,y+0.6f,z, 0.14f,0.05f,0.5f, RGB(220,30,30));
+            } else if (obj[i].tipo == 1) { /* refresco */
+                box(x,y,z, 0.45f,0.8f,0.45f, RGB(40,180,230));
+                box(x,y+0.8f,z, 0.2f,0.15f,0.2f, RGB(220,220,220));
+            } else {                       /* reloj */
+                box(x,y,z, 0.8f,0.8f,0.25f, RGB(240,200,50));
+                box(x,y+0.15f,z, 0.55f,0.55f,0.3f, RGB(255,255,255));
+            }
+        }
+        for (i = 0; i < nmaq; i++) {
             box(pmaq[i][0], 0, pmaq[i][1], 2,2,2, maq[i] >= 1 ? RGB(60,200,80) : RGB(180,140,60));
             box(pmaq[i][0], 2.4f, pmaq[i][1], 2.0f*(maq[i] > 1 ? 1 : maq[i]) + 0.05f, 0.25f, 0.25f, RGB(255,255,255));
         }
         box(0, 0.02f, 0, 2.5f,0.05f,2.5f, RGB(255,215,0));
-        for (i = 0; i < 3; i++) {   /* monstruos originales de un ojo */
+        for (i = 0; i < nmon; i++) {   /* monstruos originales de un ojo */
             box(bot[i].x, 0, bot[i].z, 1.2f,2.2f,1.2f, RGB(35,15,50));
             box(bot[i].x, 2.2f, bot[i].z, 0.2f,0.7f,0.2f, RGB(35,15,50));
             box(bot[i].x + sinf(bot[i].face)*0.62f, 1.3f, bot[i].z + cosf(bot[i].face)*0.62f,
@@ -2474,7 +2610,12 @@ static void draw(void)
     }
     if (scene == FABRICA) { if (!(inv & 8)) dibujar_toon(px, py, pz, face, toon); }
     else if (!(inv & 8))
+    {
+        int maximo = scene == ESPADAS ? e_espera[arma] : 20;
+        anim_espada = swing ? 0.35f + 1.9f*swing/(float)maximo : -1;
         yo(px, py, pz, face, scene == ESPADAS ? (swing > 8 ? 20 : 10) + arma : scene == TORRES ? (arma ? arma + 2 : swing > 8 ? 2 : 1) : 0);
+        anim_espada = -1;
+    }
     if (scene == ESPADAS || scene == TORRES)
         for (i = 0; i < 24; i++) {
             const Tiro *p = &tiro[i];
@@ -2551,13 +2692,25 @@ static void hud(void)
     }
     if (ayuda && scene == FABRICA) {
         text(3, 7, negro, "FABRICA DE MONSTRUOS");
-        text(3, 10, negro, "Acercate a las 4 maquinas y");
-        text(3, 12, negro, "huye. Luego ve al centro.");
+        text(3, 10, negro, "Repara las maquinas y sube");
+        text(3, 12, negro, "de piso por el centro.");
         snprintf(t, sizeof t, "Toon:  < %s >", ntoon[toon]);
         text(3, 17, RGB(0,85,170), t);
         text(3, 19, negro, ptoon[toon]);
         text(3, 23, negro, "Cruceta izq/der: elegir");
         text(3, 26, RGB(170,0,0), "Pulsa X para jugar");
+        return;
+    }
+    if (ayuda && scene == DESASTRE) {
+        text(12, 8, negro, "ELIGE TU DESASTRE");
+        snprintf(t, sizeof t, "< %s >", ndes[sel_des]);
+        text(12, 11, RGB(0,85,170), t);
+        snprintf(t, sizeof t, "Mapa: %s", nmapa[sel_map]);
+        text(12, 13, RGB(0,85,170), t);
+        text(12, 16, negro, "Izq/der: desastre");
+        text(12, 18, negro, "Arriba/abajo: mapa");
+        text(12, 20, negro, "Aguanta 30 s y gana puntos");
+        text(12, 23, RGB(170,0,0), "Pulsa X para jugar");
         return;
     }
     if (ayuda) {
@@ -2584,7 +2737,12 @@ static void hud(void)
         cartel(0, 4.3f, 8.8f, "MENU: PIZZAS");
     }
     if (scene == FABRICA)
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 3; i++) if (obj[i].activo) {
+            static const char *no[3] = { "Botiquin", "Refresco", "Reloj" };
+            cartel(obj[i].x, 1.9f, obj[i].z, no[i]);
+        }
+    if (scene == FABRICA)
+        for (i = 0; i < nmaq; i++) {
             if (maq[i] >= 1) snprintf(t, sizeof t, "LISTA");
             else snprintf(t, sizeof t, "Maquina %d%%", (int)(maq[i]*100));
             cartel(pmaq[i][0], 3.5f, pmaq[i][1], t);
@@ -2592,11 +2750,11 @@ static void hud(void)
     snprintf(t, sizeof t, "%s", msg);
     text(1, 1, blanco, t);
     t[0] = 0;
-    if (scene == DESASTRE) snprintf(t, sizeof t, "Ronda %d: %s  Tiempo: %d", ronda+1, ndes[desastre], timer/60);
+    if (scene == DESASTRE) snprintf(t, sizeof t, "Tiempo %d/30  Puntos %d  Record %d", timer/60, puntos, record);
     if (scene == TORRES) snprintf(t, sizeof t, "Vida: %d  Torre: %d  Arma: %s", hp, torreMia, narma[arma]);
     if (scene == PIZZA) snprintf(t, sizeof t, "Pizzas: %d  Monedas: %d  (sin fin)", puntos, monedas);
     if (scene == ESPADAS) snprintf(t, sizeof t, "Vida: %d KOs: %d/10 Espada: %s", hp, puntos, narma_e[arma]);
-    if (scene == FABRICA) snprintf(t, sizeof t, "Vidas: %d", hp);
+    if (scene == FABRICA) snprintf(t, sizeof t, "Piso %d  Corazones: %d", piso, hp);
     text(1, 2, blanco, t);
     if (scene == TORRES)
         for (i = 0; i < 10; i++) if (bot[i].hp) {
@@ -2624,6 +2782,7 @@ int main(void)
     if (th >= 0) sceKernelStartThread(th, 0, 0);
 
     load();
+    crear_sonidos();
     {
         int snd = sceKernelCreateThread("sonido", hilo_sonido, 0x12, 0x2000, PSP_THREAD_ATTR_USER, 0);
         if (snd >= 0) sceKernelStartThread(snd, 0, 0);
