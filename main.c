@@ -21,7 +21,7 @@ typedef struct { unsigned int color; float x, y, z; } Vertex;
 typedef struct { float x, y, z, w, h, d; unsigned int color; } Block; /* x,z centro; y base */
 
 
-enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA, CARCEL, PUERTAS, BOSQUE };
+enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA, CARCEL, PUERTAS, BOSQUE, EDITOR };
 
 typedef struct { float x, y, z, face; int hp, cool, fase; } Actor;
 
@@ -42,6 +42,11 @@ static int sel_des, sel_map, record, piso, nmaq = 4, nmon = 3, turbo, reloj;
 typedef struct { float x, z; int tipo, activo; } Objeto;
 static Objeto obj[3];
 static float anim_espada = -1;
+#define MAXB 300
+typedef struct { signed char x, y, z, tipo; } Cubo;            /* editor */
+static Cubo nivel[MAXB];
+static int ncubos, hueco, probando, cx_, cy_, cz_, tipo_, repite;
+static const char *ntipo[7] = { "Gris", "Rojo", "Azul", "Verde", "LAVA", "META", "TRAMPOLIN" };
 static int noche, ciclo, madera, rescatados, record_noches;    /* bosque */
 static float fuego, hambre;
 static int arbol[14], mata[6];
@@ -1796,12 +1801,13 @@ static const Block m_lobby[] = {
     {0,-1,0, 36,1,36, RGB(90,170,80)},
     {-12,0,10, 3,4,1, RGB(230,120,30)}, {-6,0,13, 3,4,1, RGB(200,40,40)},
     {0,0,14, 3,4,1, RGB(40,90,210)},    {6,0,13, 3,4,1, RGB(240,220,60)},
-    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)}, {-14,0,-10, 3,4,1, RGB(255,130,0)}, {14,0,-10, 3,4,1, RGB(110,60,30)}, {0,0,-18, 3,4,1, RGB(20,90,40)} };
-static const char *nombres[11] = { "Obby", "Desastres naturales", "Guerra de torres",
+    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)}, {-14,0,-10, 3,4,1, RGB(255,130,0)}, {14,0,-10, 3,4,1, RGB(110,60,30)}, {0,0,-18, 3,4,1, RGB(20,90,40)}, {-14,0,0, 3,4,1, RGB(255,255,255)} };
+static const char *nombres[12] = { "Obby", "Desastres naturales", "Guerra de torres",
     "Pizzeria", "Sword Fight on the Heights", "Fabrica de monstruos",
     "Abandonados", "Carreras",
     "Prison Life", "Puertas",
-    "99 noches en el bosque" };
+    "99 noches en el bosque",
+    "Editor de niveles" };
 static const Block m_noche[] = { {0,-1,0, 36,1,36, RGB(35,50,40)},
     /* cabana oeste */
     {-9,0,4, 6,3,0.6f, RGB(95,60,35)}, {-11.7f,0,1, 0.6f,3,6, RGB(95,60,35)}, {-9,0,-2, 6,3,0.6f, RGB(95,60,35)},
@@ -1831,6 +1837,7 @@ static const float parbol[14][2] = { {-9,7},{-15,-3},{-7,-12},{5,-14},{13,-7},{1
     {-12,17},{-22,6},{-19,-17},{18,-20},{23,2},{17,18},{-2,-23} };
 static const float pmata[6][2] = { {-13,9},{9,-9},{15,13},{-17,-9},{2,-17},{-4,20} };
 static const float pexp[4][2] = { {-26,-26},{26,-25},{25,26},{-25,25} };
+static const Block m_editor[] = { {0,-1,0, 42,1,42, RGB(80,150,70)} };
 static const Block m_pista[] = { {0,-1,0, 76,1,56, RGB(70,150,60)} };
 /* puntos de la pista, en orden */
 static const float ruta[8][2] = { {0,-18}, {22,-18}, {30,-8}, {30,10}, {20,19}, {-20,19}, {-30,8}, {-26,-16} };
@@ -1936,6 +1943,7 @@ static const Block *mapa(int *n)
     case CARCEL: M(m_carcel)
     case PUERTAS: M(m_sala)
     case BOSQUE: M(m_bosque)
+    case EDITOR: M(m_editor)
     default:
         if (sel_map == 1) M(m_ciudad)
         if (sel_map == 2) M(m_montana)
@@ -1950,6 +1958,25 @@ static void meteor(int i)
 
 static void nuevo_piso(void);
 static void nueva_sala(void);
+static void cargar_nivel(void)
+{
+    char nombre[16];
+    FILE *f;
+    ncubos = 0;
+    snprintf(nombre, sizeof nombre, "nivel%d.sav", hueco + 1);
+    f = fopen(nombre, "rb");
+    if (!f) return;
+    ncubos = fread(nivel, sizeof(Cubo), MAXB, f);
+    fclose(f);
+}
+static void guardar_nivel(void)
+{
+    char nombre[16];
+    FILE *f;
+    snprintf(nombre, sizeof nombre, "nivel%d.sav", hueco + 1);
+    f = fopen(nombre, "wb");
+    if (f) { fwrite(nivel, sizeof(Cubo), ncubos, f); fclose(f); }
+}
 static const float cuna_go[8][2] = { {-3,3}, {3,3}, {-16,2}, {0,18}, {16,18}, {-16,-14}, {16,-14}, {-16,18} };
 static void go(int s)
 {
@@ -2000,6 +2027,8 @@ static void go(int s)
         for (i = 4; i < 8; i++) { bot[i].x = pexp[i-4][0]; bot[i].z = pexp[i-4][1]; bot[i].fase = 0; }
         say("De dia junta lena (CUADRADO)");
     }
+    if (s == EDITOR) { cargar_nivel(); probando = 0; cx_ = cz_ = 0; cy_ = 0; cz_ = 2; camDist = 13; camPitch = 0.7f;
+        say("Editando. SELECT: probar"); }
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
     if (s == DESASTRE) {
@@ -2698,6 +2727,96 @@ static void bosque(int golpe)
     if (hp <= 0) fin(0, "El bosque te vencio. Noche 1");
 }
 
+static void empezar_prueba(void)
+{
+    px = pz = vy = 0; py = 0; ground = 1;
+}
+
+static void editor(SceCtrlData *pad, unsigned int p)
+{
+    unsigned int b = pad->Buttons;
+    float ax = (pad->Lx - 128)/128.0f, ay = (pad->Ly - 128)/128.0f;
+    int i;
+    if (b & PSP_CTRL_LTRIGGER) camYaw += 0.05f;
+    if (b & PSP_CTRL_RTRIGGER) camYaw -= 0.05f;
+    if (p & PSP_CTRL_TRIANGLE) camDist = camDist >= 21 ? 9 : camDist + 4;
+    if (p & PSP_CTRL_SELECT) {
+        probando = !probando; snd(S_TOMA);
+        if (probando) { guardar_nivel(); empezar_prueba(); say("Probando. SELECT: editar"); }
+        else say("Editando. SELECT: probar");
+        return;
+    }
+
+    if (probando) {                     /* jugar el nivel */
+        float antx = px, antz = pz, viejo = py, f = 0, r = 0;
+        if (fabsf(ax) > 0.25f) r = ax;
+        if (fabsf(ay) > 0.25f) f = -ay;
+        if (b & PSP_CTRL_UP) f = 1;
+        if (b & PSP_CTRL_DOWN) f = -1;
+        if (b & PSP_CTRL_LEFT) r = -1;
+        if (b & PSP_CTRL_RIGHT) r = 1;
+        if (f != 0 || r != 0) {
+            float dx = sinf(camYaw)*f - cosf(camYaw)*r, dz = cosf(camYaw)*f + sinf(camYaw)*r;
+            px += dx*0.13f; pz += dz*0.13f; face = atan2f(dx, dz);
+        }
+        if ((p & PSP_CTRL_CROSS) && ground) { vy = 0.28f; snd(S_SALTO); }
+        vy -= 0.012f; py += vy; ground = 0;
+        if (py <= 0 && viejo >= -0.01f && fabsf(px) < 21 && fabsf(pz) < 21) { py = 0; vy = 0; ground = 1; }
+        for (i = 0; i < ncubos; i++) {
+            const Cubo *c = &nivel[i];
+            float x = c->x*2, z = c->z*2, abajo = c->y, top = c->y + 1;
+            if (fabsf(px - x) > 1.25f || fabsf(pz - z) > 1.25f) continue;
+            if (vy <= 0 && py <= top && (viejo >= top - 0.01f || top - viejo <= 0.45f)) {
+                py = top; vy = 0; ground = 1;
+                if (c->tipo == 4) { oof(); say("Lava! Otra vez"); empezar_prueba(); return; }
+                if (c->tipo == 5) { wins++; snd(S_GANA); say("Superaste tu nivel!"); empezar_prueba(); return; }
+                if (c->tipo == 6) { vy = 0.45f; ground = 0; snd(S_SALTO); }
+            } else if (py < top - 0.01f && py + 2.4f > abajo) {
+                if (vy > 0 && viejo + 2.4f <= abajo + 0.01f) { vy = 0; py = abajo - 2.4f; }
+                else { px = antx; pz = antz; }
+            }
+        }
+        if (py < -10) { oof(); empezar_prueba(); }
+        return;
+    }
+
+    /* modo edicion: cursor por casillas */
+    if (fabsf(ax) > 0.5f || fabsf(ay) > 0.5f) {
+        if (!repite) {
+            float f = fabsf(ay) > 0.5f ? -ay : 0, r = fabsf(ax) > 0.5f ? ax : 0;
+            float dx = sinf(camYaw)*f - cosf(camYaw)*r, dz = cosf(camYaw)*f + sinf(camYaw)*r;
+            if (fabsf(dx) > fabsf(dz)) cx_ += dx > 0 ? 1 : -1;
+            else cz_ += dz > 0 ? 1 : -1;
+            repite = 10; snd(S_CLICK);
+        }
+        repite--;
+    } else repite = 0;
+    if ((p & PSP_CTRL_UP) && cy_ < 9) cy_++;
+    if ((p & PSP_CTRL_DOWN) && cy_ > 0) cy_--;
+    if (cx_ > 10) cx_ = 10;
+    if (cx_ < -10) cx_ = -10;
+    if (cz_ > 10) cz_ = 10;
+    if (cz_ < -10) cz_ = -10;
+    if (p & PSP_CTRL_SQUARE) { tipo_ = (tipo_ + 1) % 7; snd(S_CLICK); }
+    if (p & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) {       /* cambiar de nivel */
+        guardar_nivel();
+        hueco = (hueco + ((p & PSP_CTRL_LEFT) ? 2 : 1)) % 3;
+        cargar_nivel(); snd(S_TOMA);
+    }
+    if (p & (PSP_CTRL_CROSS | PSP_CTRL_CIRCLE)) {
+        for (i = 0; i < ncubos; i++)
+            if (nivel[i].x == cx_ && nivel[i].y == cy_ && nivel[i].z == cz_) break;
+        if (p & PSP_CTRL_CIRCLE) {
+            if (i < ncubos) { nivel[i] = nivel[--ncubos]; snd(S_BOOM); }
+        } else if (cx_ || cz_ || cy_ > 2) {          /* la salida queda libre */
+            if (i < ncubos) { nivel[i].tipo = tipo_; snd(S_TOMA); }
+            else if (ncubos < MAXB) {
+                nivel[ncubos++] = (Cubo){ cx_, cy_, cz_, tipo_ }; snd(S_TOMA);
+            } else say("Nivel lleno (300 bloques)");
+        }
+    }
+}
+
 static const char abc[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
 
 static void menus(unsigned int p)
@@ -2707,11 +2826,11 @@ static void menus(unsigned int p)
     int ok = (p & PSP_CTRL_CROSS) != 0, atras = (p & PSP_CTRL_CIRCLE) != 0;
     face += 0.02f;
     if (scene == MENU) {
-        if (up) sel = (sel + 12) % 13;
-        if (dn) sel = (sel + 1) % 13;
+        if (up) sel = (sel + 13) % 14;
+        if (dn) sel = (sel + 1) % 14;
         if (ok) {
-            if (sel < 11) go(OBBY + sel);
-            else if (sel == 11) go(LOBBY);
+            if (sel < 12) go(OBBY + sel);
+            else if (sel == 12) go(LOBBY);
             else go(AVATAR);
         }
     } else if (scene == AVATAR) {
@@ -2797,7 +2916,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     const Block *map;
 
     if (scene < LOBBY) { if (pressed) snd(S_CLICK); menus(pressed); return; }
-    if (pressed & PSP_CTRL_START) { go(MENU); say("Elige un juego"); return; }
+    if (pressed & PSP_CTRL_START) { if (scene == EDITOR) guardar_nivel(); go(MENU); say("Elige un juego"); return; }
     if (ayuda) {
         if (scene == FABRICA) {      /* elegir toon */
             if (pressed & PSP_CTRL_LEFT) toon = (toon + 3) % 4;
@@ -2824,6 +2943,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     }
 
     if (scene == CARRERA) { carrera(pad); return; }
+    if (scene == EDITOR) { editor(pad, pressed); return; }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
     if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
@@ -2899,7 +3019,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case PUERTAS: puertas((pressed & PSP_CTRL_SQUARE) != 0); break;
     case BOSQUE: bosque((pressed & PSP_CTRL_SQUARE) != 0); break;
     case LOBBY:
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < 12; i++) {
             const Block *k = &m_lobby[i+1];
             float d = dist2(px, pz, k->x, k->z);
             if (d < 4) say(nombres[i]);
@@ -2986,6 +3106,31 @@ static void kart(float x, float z, float a, unsigned int c, unsigned int camisa)
     sceGumLoadIdentity();
 }
 
+static void dibujar_editor(void)
+{
+    static const unsigned int col[7] = { RGB(160,160,165), RGB(220,50,40), RGB(40,110,220),
+        RGB(60,170,60), RGB(255,90,0), RGB(255,215,0), RGB(190,70,230) };
+    int i, k;
+    for (i = 0; i < ncubos; i++) {
+        const Cubo *c = &nivel[i];
+        caja(c->x*2, c->y, c->z*2, 2,1,2, col[(int)c->tipo], c->tipo != 4);
+        if (c->tipo == 5) box(c->x*2, c->y+1, c->z*2, 0.2f,2,0.2f, RGB(255,255,255));
+    }
+    box(0, 0.02f, 0, 1.6f,0.03f,1.6f, RGB(255,255,255));      /* salida */
+    if (probando) { yo(px, py, pz, face, 0); return; }
+    {   /* cursor: marco del bloque */
+        float x = cx_*2, y = cy_, z = cz_*2;
+        unsigned int c = col[tipo_];
+        for (k = 0; k < 4; k++)
+            box(x + ((k&1) ? 1 : -1), y, z + ((k&2) ? 1 : -1), 0.15f,1.05f,0.15f, c);
+        for (k = 0; k < 2; k++) {
+            box(x, y + k, z-1, 2,0.1f,0.1f, c); box(x, y + k, z+1, 2,0.1f,0.1f, c);
+            box(x-1, y + k, z, 0.1f,0.1f,2, c); box(x+1, y + k, z, 0.1f,0.1f,2, c);
+        }
+        if (cy_) box(x, 0.04f, z, 1.8f,0.02f,1.8f, RGB(40,40,40));   /* sombra */
+    }
+}
+
 static void draw(void)
 {
     int i, n;
@@ -3010,7 +3155,8 @@ static void draw(void)
         return;
     }
 
-    camara(px, py, pz, camYaw, camPitch, camDist);
+    if (scene == EDITOR && !probando) camara(cx_*2, cy_, cz_*2, camYaw, camPitch, camDist);
+    else camara(px, py, pz, camYaw, camPitch, camDist);
     map = mapa(&n);
     if (scene == LOBBY) mundo_infinito();
     for (i = scene == LOBBY ? 1 : 0; i < n; i++)
@@ -3153,6 +3299,7 @@ static void draw(void)
             else box(x, y+0.8f, z, 0.8f,0.8f,0.8f, RGB(25,25,25));
         }
     }
+    if (scene == EDITOR) dibujar_editor();
     if (scene == BOSQUE) {
         float luz = fuego > 0 ? 3 + fuego*0.07f : 0, alto = fuego*0.02f;
         for (i = 0; i < 48; i++)            /* borde de la luz */
@@ -3273,6 +3420,7 @@ static void draw(void)
     }
     else if (scene == ABANDONADO && perso == 3) { }
     else if (scene == PUERTAS && escondido) { }
+    else if (scene == EDITOR) { }
     else if (scene == BOSQUE) {
         int i2;
         yo(px, py, pz, face, 0);
@@ -3326,7 +3474,7 @@ static void cartel(float x, float y, float z, const char *t)
     if (col >= 0 && col + n < 59 && fila > 3 && fila < 31) text(col, fila, RGB(255,255,255), t);
 }
 
-static const char *guia[11][4] = {
+static const char *guia[12][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Meteoros, huracan, inundacion", "o rayos. Cubrete o sube alto.", "Rondas de 30 s. START: salir." },
   { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. SELECT cambia entre", "espada, bazuca y bombas." },
@@ -3337,7 +3485,8 @@ static const char *guia[11][4] = {
   { "CARRERAS", "X: acelerar  CUADRADO: frenar", "Stick o cruceta: girar.", "Gana 3 vueltas. Sigue el cubo." },
   { "PRISON LIFE", "", "", "" },
   { "PUERTAS: llega a la puerta 50", "CUADRADO: entrar/salir armario", "Si parpadean las luces, escondete.", "Al Miron no lo mires (gira)." },
-  { "99 NOCHES EN EL BOSQUE", "CUADRADO: talar y pegar. Lleva", "lena al fuego, come bayas y", "rescata a los 4 exploradores." } };
+  { "99 NOCHES EN EL BOSQUE", "CUADRADO: talar y pegar. Lleva", "lena al fuego, come bayas y", "rescata a los 4 exploradores." },
+  { "EDITOR DE NIVELES", "X: poner  O: borrar", "CUADRADO: tipo  SELECT: probar", "Cruceta: altura y nivel 1-3." } };
 
 /* dibujito de cada juego, 34x19 */
 static void miniatura(int j, int x, int y)
@@ -3389,7 +3538,11 @@ static void miniatura(int j, int x, int y)
         R(0,0,34,19, RGB(15,30,45)); R(4,4,6,12, RGB(30,90,45)); R(25,3,6,13, RGB(30,90,45));
         R(14,7,7,9, RGB(255,120,20)); R(16,10,3,6, RGB(255,220,40)); R(11,15,13,2, RGB(110,70,35));
         break;
-    case 11: /* lobby */
+    case 11: /* editor: bloques y cursor */
+        R(4,11,8,8, RGB(220,50,40)); R(12,11,8,8, RGB(40,110,220)); R(12,3,8,8, RGB(240,200,40));
+        R(22,3,10,2, RGB(255,255,255)); R(22,3,2,10, RGB(255,255,255)); R(30,3,2,10, RGB(255,255,255)); R(22,11,10,2, RGB(255,255,255));
+        break;
+    case 12: /* lobby */
         R(0,13,34,6, RGB(80,160,70)); R(5,7,8,6, RGB(210,180,140)); R(4,4,10,3, RGB(180,50,40));
         R(23,8,3,6, RGB(110,70,35)); R(20,3,9,7, RGB(40,130,45));
         break;
@@ -3415,7 +3568,7 @@ static void hud(void)
             for (i = 0; i < 8; i++) {
                 int e = ini + i;
                 miniatura(e, 24, (7 + i*3)*8 - 5);
-                text(9, 7 + i*3, negro, e < 11 ? nombres[e] : e == 11 ? "Lobby 3D" : "Mi personaje (skin)");
+                text(9, 7 + i*3, negro, e < 12 ? nombres[e] : e == 12 ? "Lobby 3D" : "Mi personaje (skin)");
             }
             text(2, 32, negro, msg);
         } else if (scene == AVATAR) {
@@ -3482,9 +3635,24 @@ static void hud(void)
         text(12, 23, RGB(170,0,0), "Pulsa X para jugar");
         return;
     }
+    if (scene == EDITOR) {
+        if (probando) {
+            text(1, 1, blanco, msg);
+            text(1, 32, blanco, "SELECT: editar  X: saltar  START: menu");
+        } else {
+            snprintf(t, sizeof t, "Nivel %d  Bloques %d/300  Altura %d", hueco+1, ncubos, cy_);
+            text(1, 1, blanco, t);
+            snprintf(t, sizeof t, "Tipo: %s", ntipo[tipo_]);
+            text(1, 3, RGB(255,230,0), t);
+            text(1, 28, blanco, "Stick: mover  Arriba/abajo: altura");
+            text(1, 30, blanco, "X: poner  O: borrar  CUADRADO: tipo");
+            text(1, 32, blanco, "SELECT: probar  Izq/der: nivel  L/R: girar");
+        }
+        return;
+    }
     cartel(px, py + 3.4f, pz, perfil.nombre);
     if (scene == LOBBY)
-        for (i = 0; i < 11; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
+        for (i = 0; i < 12; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
     if (scene == TORRES) {
         static const char *eq[4] = { "Amarillo", "Rojo", "Verde", "Tu torre" };
         for (i = 0; i < 4; i++) {
