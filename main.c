@@ -44,9 +44,10 @@ static Objeto obj[3];
 static float anim_espada = -1;
 static int perso, hab, sprint, aturdido, vuelta, punto, puesto, salida;
 static float vel_kart;
-static const char *nperso[3] = { "Farolero", "Corredora", "Enfermero" };
-static const char *nhab[3] = { "CUADRADO: aturde al asesino", "CUADRADO: corre muy rapido",
-    "CUADRADO: recupera 1 vida" };
+static int clave;   /* boton que pide el generador: 0 X, 1 O, 2 triangulo */
+static const char *nperso[4] = { "Farolero", "Corredora", "Enfermero", "ASESINO" };
+static const char *nhab[4] = { "CUADRADO: aturde al asesino", "CUADRADO: corre muy rapido",
+    "CUADRADO: recupera 1 vida", "Eres el cazador: atrapa a todos" };
 #define NESP 8
 static int arm_esp = 1, arm_tor = 7, en_portal;   /* armas conseguidas (bits) */
 static int timer, hp, puntos, swing, paso, horno, torreMia, torre[3], inv, ayuda;
@@ -1793,9 +1794,14 @@ static const Block m_lobby[] = {
 static const char *nombres[8] = { "Obby", "Desastres naturales", "Guerra de torres",
     "Pizzeria", "Sword Fight on the Heights", "Fabrica de monstruos",
     "Abandonados", "Carreras" };
-static const Block m_noche[] = { {0,-1,0, 34,1,34, RGB(45,70,45)},
-    {-6,0,3, 1,3,8, RGB(100,90,85)}, {6,0,-3, 1,3,8, RGB(100,90,85)},
-    {0,0,8, 7,3,1, RGB(100,90,85)}, {0,0,-8, 7,3,1, RGB(100,90,85)} };
+static const Block m_noche[] = { {0,-1,0, 36,1,36, RGB(35,50,40)},
+    /* cabana oeste */
+    {-9,0,4, 6,3,0.6f, RGB(95,60,35)}, {-11.7f,0,1, 0.6f,3,6, RGB(95,60,35)}, {-9,0,-2, 6,3,0.6f, RGB(95,60,35)},
+    /* cabana este */
+    {9,0,-4, 6,3,0.6f, RGB(95,60,35)}, {11.7f,0,-1, 0.6f,3,6, RGB(95,60,35)}, {9,0,2, 6,3,0.6f, RGB(95,60,35)},
+    /* troncos */
+    {-3,0,7, 1,5,1, RGB(60,40,25)},  {4,0,9, 1,5,1, RGB(60,40,25)},  {-5,0,-9, 1,5,1, RGB(60,40,25)},
+    {3,0,-7, 1,5,1, RGB(60,40,25)},  {-14,0,-5, 1,5,1, RGB(60,40,25)}, {14,0,6, 1,5,1, RGB(60,40,25)} };
 static const Block m_pista[] = { {0,-1,0, 76,1,56, RGB(70,150,60)} };
 /* puntos de la pista, en orden */
 static const float ruta[8][2] = { {0,-18}, {22,-18}, {30,-8}, {30,10}, {20,19}, {-20,19}, {-30,8}, {-26,-16} };
@@ -1924,11 +1930,14 @@ static void go(int s)
     if (s == MENU) arm_esp = 1;   /* al salir se pierden las espadas */
     memset(tiro, 0, sizeof tiro);
     if (s == ABANDONADO) {
-        hp = 3; timer = 100*60; hab = sprint = aturdido = 0; nmaq = 4; pz = -3;
+        hp = 3; timer = (perso == 3 ? 90 : 120)*60; hab = sprint = aturdido = 0; nmaq = 4; pz = -3;
         for (i = 0; i < 6; i++) maq[i] = 0;
+        clave = rand()%3;
         bot[0].hp = 1; bot[0].x = 0; bot[0].z = 14;
-        for (i = 1; i < 4; i++) { bot[i].hp = 2; bot[i].x = -4 + i*2; bot[i].z = -3; }
-        say("Sobrevive. Reparar resta tiempo");
+        for (i = 1; i < 5; i++) { bot[i].hp = perso == 3 ? 3 : 2; bot[i].x = -5 + i*2; bot[i].z = -3; }
+        if (perso != 3) bot[4].hp = 0;
+        else { pz = 14; face = camYaw = 3.14159f; }
+        say(perso == 3 ? "Atrapa a todos antes del final" : "Sobrevive. Repara con la clave");
     }
     if (s == CARRERA) {
         px = -2; pz = -18; face = 1.5708f; camYaw = face; camPitch = 0.3f;
@@ -2326,38 +2335,46 @@ static void fabrica(void)
     }
 }
 
-static void abandonados(int habilidad)
+static void abandonados(int golpe, unsigned int pulsado)
 {
-    int i, j;
+    static const unsigned int boton[3] = { PSP_CTRL_CROSS, PSP_CTRL_CIRCLE, PSP_CTRL_TRIANGLE };
+    int i, j, vivos = 0, cazo = perso == 3;
     Actor *k = &bot[0];
-    float mejor, tx = px, tz = pz;
+    float mejor = 1000, tx = px, tz = pz;
     int presa = -1;
+    float kx = cazo ? px : k->x, kz = cazo ? pz : k->z;
     if (inv) inv--;
     if (hab) hab--;
     if (sprint) sprint--;
     if (aturdido) aturdido--;
-    if (habilidad && !hab) {
-        if (perso == 0 && dist2(px, pz, k->x, k->z) < 5) { aturdido = 4*60; hab = 15*60; snd(S_BOOM); say("Asesino aturdido!"); }
-        if (perso == 1) { sprint = 4*60; hab = 12*60; snd(S_COHETE); }
-        if (perso == 2 && hp < 3) { hp++; hab = 20*60; snd(S_CURA); }
+    if (golpe && !cazo && !hab) {
+        if (perso == 0 && dist2(px, pz, k->x, k->z) < 5) { aturdido = 3*60; hab = 22*60; snd(S_BOOM); say("Asesino aturdido!"); }
+        if (perso == 1) { sprint = 3*60; hab = 16*60; snd(S_COHETE); }
+        if (perso == 2 && hp < 3) { hp++; hab = 30*60; snd(S_CURA); }
     }
-    for (j = 0; j < 4; j++) {          /* generadores */
+    for (j = 0; j < 4; j++) {          /* generadores: hay que pulsar la clave */
         float antes = maq[j];
         if (maq[j] >= 1) continue;
-        if (dist2(px, pz, pmaq[j][0], pmaq[j][1]) < 2.8f) maq[j] += 1.0f/300;
-        for (i = 1; i < 4; i++)
-            if (bot[i].hp && dist2(bot[i].x, bot[i].z, pmaq[j][0], pmaq[j][1]) < 2.8f) maq[j] += 1.0f/900;
-        if (antes < 1 && maq[j] >= 1) { timer -= 10*60; snd(S_DING); say("Generador listo: -10 s"); }
+        if (!cazo && dist2(px, pz, pmaq[j][0], pmaq[j][1]) < 2.8f
+            && (pulsado & (boton[0] | boton[1] | boton[2]))) {
+            if (pulsado & boton[clave]) { maq[j] += 0.13f; snd(S_TOMA); }
+            else { maq[j] = maq[j] > 0.3f ? maq[j] - 0.3f : 0; snd(S_BOOM); say("Clave equivocada!"); }
+            clave = rand()%3;
+        }
+        for (i = 1; i < 5; i++)
+            if (bot[i].hp && dist2(bot[i].x, bot[i].z, pmaq[j][0], pmaq[j][1]) < 2.8f) maq[j] += 1.0f/1500;
+        if (antes < 1 && maq[j] >= 1) { timer -= 8*60; snd(S_DING); say("Generador listo: -8 s"); }
     }
-    mejor = dist2(k->x, k->z, px, pz);
-    for (i = 1; i < 4; i++) {
+    if (!cazo) mejor = dist2(k->x, k->z, px, pz);
+    for (i = 1; i < 5; i++) {
         Actor *a = &bot[i];
         float d;
         if (!a->hp) continue;
+        vivos++;
         if (a->cool) a->cool--;
-        d = dist2(a->x, a->z, k->x, k->z);
+        d = dist2(a->x, a->z, kx, kz);
         if (d < mejor) { mejor = d; presa = i; tx = a->x; tz = a->z; }
-        if (d < 7) andar(a, a->x*2 - k->x, a->z*2 - k->z, 0.075f);     /* huye */
+        if (d < 7) andar(a, a->x*2 - kx, a->z*2 - kz, cazo ? 0.11f : 0.085f);     /* huye */
         else for (j = 0; j < 4; j++) {
             int m = (i + j) % 4;
             if (maq[m] >= 1) continue;
@@ -2365,12 +2382,27 @@ static void abandonados(int habilidad)
             break;
         }
     }
+    if (cazo) {                         /* tu eres el asesino */
+        if (golpe) {
+            snd(S_ESPADA);
+            for (i = 1; i < 5; i++)
+                if (bot[i].hp && dist2(px, pz, bot[i].x, bot[i].z) < 2.2f) {
+                    if (--bot[i].hp <= 0) { bot[i].hp = 0; say("Atrapaste a uno!"); snd(S_OOF); }
+                    else say("Golpe!");
+                    break;
+                }
+        }
+        timer--;
+        if (!vivos) fin(1, "Atrapaste a todos!");
+        else if (timer <= 0) fin(0, "Se escaparon al amanecer");
+        return;
+    }
     if (!aturdido) {
-        andar(k, tx, tz, 0.085f);
+        andar(k, tx, tz, timer < 45*60 ? 0.12f : 0.103f);   /* al final corre mas */
         if (k->cool) k->cool--;
         else if (dist2(k->x, k->z, tx, tz) < 1.4f) {
-            k->cool = 100; snd(S_ESPADA);
-            if (presa < 0) { if (!inv && py < 2) { hp--; inv = 90; say("Te golpeo!"); } }
+            k->cool = 70; snd(S_ESPADA);
+            if (presa < 0) { if (!inv) { hp--; inv = 90; say("Te golpeo!"); } }
             else if (--bot[presa].hp <= 0) { bot[presa].hp = 0; say("Cayo un superviviente"); snd(S_OOF); }
         }
     }
@@ -2550,8 +2582,9 @@ static void update(SceCtrlData *pad, unsigned int pressed)
             if (antes != sel_des*4 + sel_map) { go(DESASTRE); snd(S_CLICK); }
         }
         if (scene == ABANDONADO) {
-            if (pressed & PSP_CTRL_LEFT) perso = (perso + 2) % 3;
-            if (pressed & PSP_CTRL_RIGHT) perso = (perso + 1) % 3;
+            if (pressed & PSP_CTRL_LEFT) perso = (perso + 3) % 4;
+            if (pressed & PSP_CTRL_RIGHT) perso = (perso + 1) % 4;
+            if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) { go(ABANDONADO); snd(S_CLICK); }
         }
         if (pressed & PSP_CTRL_CROSS) { ayuda = 0; if (scene != CARRERA) face = 0; }
         return;
@@ -2564,7 +2597,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (b & (PSP_CTRL_RTRIGGER | PSP_CTRL_RIGHT)) camYaw -= 0.05f;
     if ((b & PSP_CTRL_UP) && camPitch < 1.3f) camPitch += 0.03f;
     if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f) camPitch -= 0.03f;
-    if (pressed & PSP_CTRL_TRIANGLE) camDist = camDist >= 17 ? 5 : camDist + 4;
+    if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO) camDist = camDist >= 17 ? 5 : camDist + 4;
 
     if (swing) swing--;
     if (recarga) recarga--;
@@ -2590,10 +2623,11 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         float vel = (scene == FABRICA && toon == 1) ? 0.17f : 0.13f;
         if (scene == FABRICA && turbo) vel += 0.05f;
         if (scene == ABANDONADO && sprint) vel = 0.2f;
+        if (scene == ABANDONADO && perso == 3) vel = 0.155f;
         px += dx * vel; pz += dz * vel;
         face = atan2f(dx, dz);
     }
-    if ((pressed & PSP_CTRL_CROSS) && ground) { vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f; snd(S_SALTO); }
+    if ((pressed & PSP_CTRL_CROSS) && ground && scene != ABANDONADO) { vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f; snd(S_SALTO); }
     vy -= 0.012f;
     oldY = py;
     py += vy;
@@ -2643,7 +2677,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case PIZZA: pizzeria(); break;
     case ESPADAS: portales_y_premios(); proyectiles(); espadas(golpe); break;
     case FABRICA: fabrica(); break;
-    case ABANDONADO: abandonados((pressed & PSP_CTRL_SQUARE) != 0); break;
+    case ABANDONADO: abandonados((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
     }
 }
 
@@ -2883,15 +2917,20 @@ static void draw(void)
         }
     }
     if (scene == ABANDONADO) {
-        const Actor *k = &bot[0];
-        static const unsigned int cs[3] = { RGB(230,150,30), RGB(220,60,140), RGB(230,230,240) };
+        Actor yo_k = { px, py, pz, face, 1, 0, 0 };
+        const Actor *k = perso == 3 ? &yo_k : &bot[0];
+        static const unsigned int cs[4] = { RGB(230,150,30), RGB(220,60,140), RGB(230,230,240), RGB(80,200,120) };
         for (i = 0; i < 4; i++) {
             float x = pmaq[i][0], z = pmaq[i][1];
             box(x,0,z, 2,1.4f,1.4f, maq[i] >= 1 ? RGB(60,200,80) : RGB(170,60,40));
             box(x,1.4f,z, 0.5f,0.6f,0.5f, maq[i] >= 1 ? RGB(255,255,150) : RGB(90,90,90));
         }
-        for (i = 1; i < 4; i++) if (bot[i].hp)
+        for (i = 1; i < 5; i++) if (bot[i].hp)
             avatar(bot[i].x, 0, bot[i].z, bot[i].face, cs[i-1], RGB(60,60,70), pieles[i%3], i&1, 0);
+        box(-14, 14, 17, 3,3,0.3f, RGB(200,40,30));              /* luna roja */
+        for (i = 1; i < n; i++) if (map[i].h > 4)                 /* copas de pino */
+            for (int c = 0; c < 3; c++)
+                box(map[i].x, 3.5f + c*1.1f, map[i].z, 3.2f - c, 1.1f, 3.2f - c, RGB(20,60,40));
         /* asesino original: "El Sombrero" */
         box(k->x,0,k->z, 0.9f,2.4f,0.7f, RGB(25,20,25));
         box(k->x,2.4f,k->z, 0.8f,0.8f,0.8f, aturdido ? RGB(120,120,255) : RGB(110,15,20));
@@ -2919,6 +2958,7 @@ static void draw(void)
         for (i = 0; i < 3; i++) kart(bot[i].x, bot[i].z, bot[i].face, colores[i+1], colores[(i+2)%8]);
         kart(px, pz, face, colores[perfil.camisa], colores[perfil.pantalon]);
     }
+    else if (scene == ABANDONADO && perso == 3) { }
     else if (scene == FABRICA) { if (!(inv & 8)) dibujar_toon(px, py, pz, face, toon); }
     else if (!(inv & 8))
     {
@@ -3079,8 +3119,8 @@ static void hud(void)
     }
     if (ayuda && scene == ABANDONADO) {
         text(12, 8, negro, "ABANDONADOS");
-        text(12, 10, negro, "Huye del asesino. Repara para");
-        text(12, 12, negro, "que el tiempo baje.");
+        text(12, 10, negro, perso == 3 ? "CUADRADO ataca. Atrapa a los" : "Repara: pulsa la clave que");
+        text(12, 12, negro, perso == 3 ? "4 antes de que amanezca." : "pida cada generador.");
         snprintf(t, sizeof t, "< %s >", nperso[perso]);
         text(12, 15, RGB(0,85,170), t);
         text(12, 17, negro, nhab[perso]);
@@ -3137,7 +3177,10 @@ static void hud(void)
     if (scene == ABANDONADO)
         for (i = 0; i < 4; i++) {
             if (maq[i] >= 1) snprintf(t, sizeof t, "LISTO");
-            else snprintf(t, sizeof t, "Generador %d%%", (int)(maq[i]*100));
+            else if (perso != 3 && dist2(px, pz, pmaq[i][0], pmaq[i][1]) < 2.8f) {
+                static const char *bt[3] = { "X", "CIRCULO", "TRIANGULO" };
+                snprintf(t, sizeof t, "PULSA %s  %d%%", bt[clave], (int)(maq[i]*100));
+            } else snprintf(t, sizeof t, "Generador %d%%", (int)(maq[i]*100));
             cartel(pmaq[i][0], 2.8f, pmaq[i][1], t);
         }
     if (scene == CARRERA) {
@@ -3155,7 +3198,12 @@ static void hud(void)
     if (scene == PIZZA) snprintf(t, sizeof t, "Pizzas: %d  Monedas: %d  (sin fin)", puntos, monedas);
     if (scene == ESPADAS) snprintf(t, sizeof t, "Vida: %d KOs: %d/10 Espada: %s", hp, puntos, narma_e[arma]);
     if (scene == FABRICA) snprintf(t, sizeof t, "Piso %d  Corazones: %d", piso, hp);
-    if (scene == ABANDONADO) snprintf(t, sizeof t, "Tiempo: %d  Vida: %d  Habilidad: %s", timer/60, hp, hab ? "cargando" : "LISTA");
+    if (scene == ABANDONADO) {
+        int c, v = 0;
+        for (c = 1; c < 5; c++) v += bot[c].hp > 0;
+        if (perso == 3) snprintf(t, sizeof t, "Amanece en: %d  Quedan: %d", timer/60, v);
+        else snprintf(t, sizeof t, "Tiempo: %d  Vida: %d  Habilidad: %s", timer/60, hp, hab ? "cargando" : "LISTA");
+    }
     text(1, 2, blanco, t);
     if (scene == TORRES)
         for (i = 0; i < 10; i++) if (bot[i].hp) {
