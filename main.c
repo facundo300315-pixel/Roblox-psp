@@ -48,7 +48,7 @@ static const char *nperso[3] = { "Farolero", "Corredora", "Enfermero" };
 static const char *nhab[3] = { "CUADRADO: aturde al asesino", "CUADRADO: corre muy rapido",
     "CUADRADO: recupera 1 vida" };
 #define NESP 8
-static int arm_esp = 1, arm_tor = 1, en_portal;   /* armas conseguidas (bits) */
+static int arm_esp = 1, arm_tor = 7, en_portal;   /* armas conseguidas (bits) */
 static int timer, hp, puntos, swing, paso, horno, torreMia, torre[3], inv, ayuda;
 static char msg[64] = "Bienvenido a RoPSP";
 
@@ -1814,10 +1814,7 @@ static const Block m_torres[] = {
     {0,-1,-14.5f, 4,1,23, RGB(40,110,220)},  {0,-1,14.5f, 4,1,23, RGB(220,50,40)},
     {-14.5f,-1,0, 23,1,4, RGB(245,200,30)},  {14.5f,-1,0, 23,1,4, RGB(60,170,60)},
     {0,-1,-30, 8,1,8, RGB(30,90,200)},   {0,-1,30, 8,1,8, RGB(200,40,35)},
-    {-30,-1,0, 8,1,8, RGB(230,180,20)},  {30,-1,0, 8,1,8, RGB(40,140,45)},
-    /* islas: solo por portal */
-    {-18,-1,18, 7,1,7, RGB(150,110,200)}, {18,-1,18, 7,1,7, RGB(90,190,200)},
-    {18,-1,-18, 7,1,7, RGB(200,200,210)} };
+    {-30,-1,0, 8,1,8, RGB(230,180,20)},  {30,-1,0, 8,1,8, RGB(40,140,45)} };
 /* orden: amarillo, rojo, verde (rivales) y azul (tu equipo) */
 static const float ptor[4][2] = { {-30,0}, {0,30}, {30,0}, {0,-30} };
 static const unsigned int ctor[4] = { RGB(245,200,30), RGB(220,50,40), RGB(60,170,60), RGB(40,110,220) };
@@ -1924,7 +1921,7 @@ static void go(int s)
     swing = paso = horno = puntos = inv = 0; timer = 0; arma = recarga = 0;
     memset(bot, 0, sizeof bot);
     en_portal = 0;
-    if (s == MENU) arm_esp = arm_tor = 1;   /* al salir se pierden las armas */
+    if (s == MENU) arm_esp = 1;   /* al salir se pierden las espadas */
     memset(tiro, 0, sizeof tiro);
     if (s == ABANDONADO) {
         hp = 3; timer = 100*60; hab = sprint = aturdido = 0; nmaq = 4; pz = -3;
@@ -2642,7 +2639,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         if (ground && py > 6.9f) fin(1, "Ganaste el obby!");
         break;
     case DESASTRE: desastres(); break;
-    case TORRES: portales_y_premios(); proyectiles(); torres(golpe); break;
+    case TORRES: proyectiles(); torres(golpe); break;
     case PIZZA: pizzeria(); break;
     case ESPADAS: portales_y_premios(); proyectiles(); espadas(golpe); break;
     case FABRICA: fabrica(); break;
@@ -2861,8 +2858,8 @@ static void draw(void)
                 0.45f,0.45f,0.1f, RGB(255,240,240));
         }
     }
-    if (scene == ESPADAS || scene == TORRES) {
-        const Portal *p = scene == ESPADAS ? portal_esp : portal_tor;
+    if (scene == ESPADAS) {
+        const Portal *p = portal_esp;
         const Premio *q = scene == ESPADAS ? premio_esp : premio_tor;
         int nq = scene == ESPADAS ? 4 : 2, mask = scene == ESPADAS ? arm_esp : arm_tor, k;
         static const unsigned int cp[3] = { RGB(170,60,255), RGB(0,220,255), RGB(255,80,200) };
@@ -2968,7 +2965,7 @@ static void cartel(float x, float y, float z, const char *t)
 static const char *guia[8][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Meteoros, huracan, inundacion", "o rayos. Cubrete o sube alto.", "Rondas de 30 s. START: salir." },
-  { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. Los portales llevan a", "islas con bazuca y bombas." },
+  { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. SELECT cambia entre", "espada, bazuca y bombas." },
   { "PIZZERIA (sin fin)", "Arma lo que pide el cliente,", "horneala y entregala.", "Sigue la flecha verde." },
   { "SWORD FIGHT ON THE HEIGHTS", "Todos contra todos: 10 KOs.", "Busca espadas en el mapa y", "usa los portales." },
   { "FABRICA DE MONSTRUOS", "Manten CUADRADO junto a las 4", "maquinas. Huye de los monstruos", "y vuelve al centro dorado." },
@@ -3114,8 +3111,8 @@ static void hud(void)
         if (!llegada) cartel(0, 3.4f, -7.7f, ped[extra]);
         cartel(0, 4.3f, 8.8f, "MENU: PIZZAS");
     }
-    if (scene == ESPADAS || scene == TORRES) {
-        const Portal *p = scene == ESPADAS ? portal_esp : portal_tor;
+    if (scene == ESPADAS) {
+        const Portal *p = portal_esp;
         const Premio *q = scene == ESPADAS ? premio_esp : premio_tor;
         int nq = scene == ESPADAS ? 4 : 2, mask = scene == ESPADAS ? arm_esp : arm_tor;
         for (i = 0; i < 3; i++) {
