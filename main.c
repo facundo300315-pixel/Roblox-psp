@@ -21,7 +21,7 @@ typedef struct { unsigned int color; float x, y, z; } Vertex;
 typedef struct { float x, y, z, w, h, d; unsigned int color; } Block; /* x,z centro; y base */
 
 
-enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA, CARCEL, PUERTAS, BOSQUE, EDITOR };
+enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA, CARCEL, PUERTAS, BOSQUE, EDITOR, ZOMBIES, VILLA };
 
 typedef struct { float x, y, z, face; int hp, cool, fase; } Actor;
 
@@ -32,7 +32,7 @@ static const unsigned int pieles[4] = {
     RGB(245,205,50), RGB(240,195,160), RGB(150,100,70), RGB(170,170,175) };
 
 /* skin: el primer arranque es el noob clasico */
-static struct { int camisa, pantalon, piel, gorra; char nombre[13]; } perfil = { 0, 4, 0, 0, "Noob" };
+static struct { int camisa, pantalon, piel, gorra; char nombre[13]; int acc; } perfil = { 0, 4, 0, 0, "Noob" };
 
 static float px, py, pz, vy, face, camYaw, camPitch = 0.45f, camDist = 9;
 static int ground, scene = MENU, wins, sel, letra;
@@ -42,11 +42,19 @@ static int sel_des, sel_map, record, piso, nmaq = 4, nmon = 3, turbo, reloj;
 typedef struct { float x, z; int tipo, activo; } Objeto;
 static Objeto obj[3];
 static float anim_espada = -1;
+#define NACC 7
+static const char *nacc[NACC] = { "Ninguno", "Gafas", "Corona", "Mochila", "Alas", "Capa", "Cuernos" };
+static int oleada, porsalir, municion, rec_z, rastro, cadencia, bajas, aviso, rol, dinero, enauto, mis;
+static float rx_, rz_, carx = 6, carz = -2, carface = 1.5708f, ntx[6], ntz[6];
+static float dropx[4], dropz[4];
+static int dropt[4];
+static const char *nrol[4] = { "Ninguno", "Policia", "Medico", "Cartero" };
 #define MAXB 300
 typedef struct { signed char x, y, z, tipo; } Cubo;            /* editor */
 static Cubo nivel[MAXB];
 static int ncubos, hueco, probando, cx_, cy_, cz_, tipo_, repite;
-static const char *ntipo[7] = { "Gris", "Rojo", "Azul", "Verde", "LAVA", "META", "TRAMPOLIN" };
+static const char *ntipo[16] = { "Gris", "Rojo", "Azul", "Verde", "LAVA", "META", "TRAMPOLIN",
+    "Amarillo", "Naranja", "Morado", "Rosa", "Celeste", "Blanco", "Negro", "Marron", "Verde oscuro" };
 static int noche, ciclo, madera, rescatados, record_noches;    /* bosque */
 static float fuego, hambre;
 static int arbol[14], mata[6];
@@ -999,10 +1007,11 @@ static void load(void)
 {
     FILE *f = fopen("ropsp.sav", "rb");
     if (!f) return;
-    if (fread(&perfil, sizeof perfil, 1, f) != 1) strcpy(perfil.nombre, "Noob");
+    if (fread(&perfil, 1, sizeof perfil, f) < 29) strcpy(perfil.nombre, "Noob");
     fclose(f);
     perfil.camisa &= 7; perfil.pantalon &= 7; perfil.piel &= 3; perfil.gorra &= 1;
     perfil.nombre[12] = 0;
+    if (perfil.acc < 0 || perfil.acc >= NACC) perfil.acc = 0;
 }
 static void say(const char *t) { snprintf(msg, sizeof msg, "%s", t); }
 typedef struct { float u, v; unsigned int color; float x, y, z; } TVertex;
@@ -1750,10 +1759,55 @@ static void avatar(float x, float y, float z, float a, unsigned int camisa,
     if (sword == 1 || sword == 2 || sword >= 10) modelo_espada(sword);
     sceGumLoadIdentity();
 }
+static void accesorio(float x, float y, float z, float a, int k)
+{
+    ScePspFVector3 pos = { x, y, z };
+    int j;
+    if (!k) return;
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+    sceGumTranslate(&pos);
+    sceGumRotateY(a);
+    switch (k) {
+    case 1:   /* gafas */
+        box(-0.15f,2.1f,0.33f, 0.24f,0.2f,0.05f, RGB(15,15,20));
+        box( 0.15f,2.1f,0.33f, 0.24f,0.2f,0.05f, RGB(15,15,20));
+        box(0,2.2f,0.33f, 0.1f,0.04f,0.05f, RGB(15,15,20));
+        break;
+    case 2:   /* corona */
+        box(0,2.45f,0, 0.7f,0.14f,0.7f, RGB(250,200,40));
+        for (j = 0; j < 4; j++)
+            box((j&1) ? 0.26f : -0.26f, 2.59f, (j&2) ? 0.26f : -0.26f, 0.16f,0.22f,0.16f, RGB(250,200,40));
+        break;
+    case 3:   /* mochila */
+        box(0,0.95f,-0.45f, 0.7f,0.8f,0.35f, RGB(180,60,40));
+        box(0,1.25f,-0.64f, 0.5f,0.25f,0.05f, RGB(140,40,30));
+        break;
+    case 4:   /* alas */
+        box(-0.75f,1.0f,-0.35f, 0.8f,0.9f,0.08f, RGB(250,250,255));
+        box( 0.75f,1.0f,-0.35f, 0.8f,0.9f,0.08f, RGB(250,250,255));
+        box(-1.25f,1.25f,-0.35f, 0.5f,0.6f,0.08f, RGB(235,235,250));
+        box( 1.25f,1.25f,-0.35f, 0.5f,0.6f,0.08f, RGB(235,235,250));
+        break;
+    case 5:   /* capa */
+        box(0,0.2f,-0.3f, 1.0f,1.65f,0.08f, RGB(180,20,40));
+        box(0,1.7f,-0.28f, 1.1f,0.15f,0.12f, RGB(230,190,40));
+        break;
+    case 6:   /* cuernos */
+        box(-0.22f,2.4f,0, 0.12f,0.35f,0.12f, RGB(200,30,30));
+        box( 0.22f,2.4f,0, 0.12f,0.35f,0.12f, RGB(200,30,30));
+        box(-0.22f,2.75f,0, 0.08f,0.15f,0.08f, RGB(255,90,90));
+        box( 0.22f,2.75f,0, 0.08f,0.15f,0.08f, RGB(255,90,90));
+        break;
+    }
+    sceGumLoadIdentity();
+}
+
 static void yo(float x, float y, float z, float a, int sword)
 {
     avatar(x, y, z, a, colores[perfil.camisa], colores[perfil.pantalon],
            pieles[perfil.piel], perfil.gorra, sword);
+    accesorio(x, y, z, a, perfil.acc);
 }
 
 static void dibujar_toon(float x, float y, float z, float a, int t)
@@ -1801,13 +1855,14 @@ static const Block m_lobby[] = {
     {0,-1,0, 36,1,36, RGB(90,170,80)},
     {-12,0,10, 3,4,1, RGB(230,120,30)}, {-6,0,13, 3,4,1, RGB(200,40,40)},
     {0,0,14, 3,4,1, RGB(40,90,210)},    {6,0,13, 3,4,1, RGB(240,220,60)},
-    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)}, {-14,0,-10, 3,4,1, RGB(255,130,0)}, {14,0,-10, 3,4,1, RGB(110,60,30)}, {0,0,-18, 3,4,1, RGB(20,90,40)}, {-14,0,0, 3,4,1, RGB(255,255,255)} };
-static const char *nombres[12] = { "Obby", "Desastres naturales", "Guerra de torres",
+    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)}, {-14,0,-10, 3,4,1, RGB(255,130,0)}, {14,0,-10, 3,4,1, RGB(110,60,30)}, {0,0,-18, 3,4,1, RGB(20,90,40)}, {-14,0,0, 3,4,1, RGB(255,255,255)}, {14,0,0, 3,4,1, RGB(90,120,60)}, {10,0,-20, 3,4,1, RGB(255,180,60)} };
+static const char *nombres[14] = { "Obby", "Desastres naturales", "Guerra de torres",
     "Pizzeria", "Sword Fight on the Heights", "Fabrica de monstruos",
     "Abandonados", "Carreras",
     "Prison Life", "Puertas",
     "99 noches en el bosque",
-    "Editor de niveles" };
+    "Editor de niveles",
+    "Zombies", "Villa Arroyo" };
 static const Block m_noche[] = { {0,-1,0, 36,1,36, RGB(35,50,40)},
     /* cabana oeste */
     {-9,0,4, 6,3,0.6f, RGB(95,60,35)}, {-11.7f,0,1, 0.6f,3,6, RGB(95,60,35)}, {-9,0,-2, 6,3,0.6f, RGB(95,60,35)},
@@ -1838,6 +1893,48 @@ static const float parbol[14][2] = { {-9,7},{-15,-3},{-7,-12},{5,-14},{13,-7},{1
 static const float pmata[6][2] = { {-13,9},{9,-9},{15,13},{-17,-9},{2,-17},{-4,20} };
 static const float pexp[4][2] = { {-26,-26},{26,-25},{25,26},{-25,25} };
 static const Block m_editor[] = { {0,-1,0, 42,1,42, RGB(80,150,70)} };
+static const Block m_villa[] = { {0,-1,0, 84,1,84, RGB(80,150,70)},
+    {-20.00f,0,18.00f, 10.00f,3.50f,0.60f, RGB(220,110,100)},
+    {-25.00f,0,14.00f, 0.60f,3.50f,8.60f, RGB(220,110,100)},
+    {-15.00f,0,14.00f, 0.60f,3.50f,8.60f, RGB(220,110,100)},
+    {-23.25f,0,10.00f, 3.50f,3.50f,0.60f, RGB(220,110,100)},
+    {-16.75f,0,10.00f, 3.50f,3.50f,0.60f, RGB(220,110,100)},
+    {20.00f,0,18.00f, 10.00f,3.50f,0.60f, RGB(100,150,225)},
+    {15.00f,0,14.00f, 0.60f,3.50f,8.60f, RGB(100,150,225)},
+    {25.00f,0,14.00f, 0.60f,3.50f,8.60f, RGB(100,150,225)},
+    {16.75f,0,10.00f, 3.50f,3.50f,0.60f, RGB(100,150,225)},
+    {23.25f,0,10.00f, 3.50f,3.50f,0.60f, RGB(100,150,225)},
+    {-20.00f,0,-18.00f, 10.00f,3.50f,0.60f, RGB(245,210,90)},
+    {-25.00f,0,-14.00f, 0.60f,3.50f,8.60f, RGB(245,210,90)},
+    {-15.00f,0,-14.00f, 0.60f,3.50f,8.60f, RGB(245,210,90)},
+    {-23.25f,0,-10.00f, 3.50f,3.50f,0.60f, RGB(245,210,90)},
+    {-16.75f,0,-10.00f, 3.50f,3.50f,0.60f, RGB(245,210,90)},
+    {20.00f,0,-18.00f, 10.00f,3.50f,0.60f, RGB(240,240,245)},
+    {15.00f,0,-14.00f, 0.60f,3.50f,8.60f, RGB(240,240,245)},
+    {25.00f,0,-14.00f, 0.60f,3.50f,8.60f, RGB(240,240,245)},
+    {16.75f,0,-10.00f, 3.50f,3.50f,0.60f, RGB(240,240,245)},
+    {23.25f,0,-10.00f, 3.50f,3.50f,0.60f, RGB(240,240,245)},
+    {-20.00f,0,-34.00f, 10.00f,3.50f,0.60f, RGB(60,90,180)},
+    {-25.00f,0,-30.00f, 0.60f,3.50f,8.60f, RGB(60,90,180)},
+    {-15.00f,0,-30.00f, 0.60f,3.50f,8.60f, RGB(60,90,180)},
+    {-23.25f,0,-26.00f, 3.50f,3.50f,0.60f, RGB(60,90,180)},
+    {-16.75f,0,-26.00f, 3.50f,3.50f,0.60f, RGB(60,90,180)},
+    {20.00f,0,-34.00f, 10.00f,3.50f,0.60f, RGB(80,170,100)},
+    {15.00f,0,-30.00f, 0.60f,3.50f,8.60f, RGB(80,170,100)},
+    {25.00f,0,-30.00f, 0.60f,3.50f,8.60f, RGB(80,170,100)},
+    {16.75f,0,-26.00f, 3.50f,3.50f,0.60f, RGB(80,170,100)},
+    {23.25f,0,-26.00f, 3.50f,3.50f,0.60f, RGB(80,170,100)} };
+static const Block m_zombie[] = { {0,-1,0, 46,1,46, RGB(90,95,90)},
+    {-6,0,-4, 3,1.2f,3, RGB(140,95,50)}, {7,0,5, 3,1.2f,3, RGB(140,95,50)}, {0,0,10, 6,1.2f,1.5f, RGB(140,95,50)},
+    {-10,0,8, 2.5f,1.2f,2.5f, RGB(140,95,50)}, {10,0,-9, 2.5f,1.2f,2.5f, RGB(140,95,50)},
+    {-12,0,-12, 4,1.2f,1.5f, RGB(140,95,50)} };
+/* puntos de la calle; edificios: tienda, hospital, comisaria, correos */
+static const float mpt[8][2] = { {30,0}, {-30,0}, {0,30}, {0,-30}, {16,0}, {-16,0}, {0,16}, {0,-16} };
+static const float edif[4][2] = { {-20,-14}, {20,-14}, {-20,-30}, {20,-30} };
+static const int rol_de[4] = { 0, 2, 1, 3 };
+static const char *hint[4] = { "Tienda: CUADRADO camiseta, CIRCULO accesorio",
+    "Hospital: CUADRADO = trabajar de Medico", "Comisaria: CUADRADO = trabajar de Policia",
+    "Correos: CUADRADO = trabajar de Cartero" };
 static const Block m_pista[] = { {0,-1,0, 76,1,56, RGB(70,150,60)} };
 /* puntos de la pista, en orden */
 static const float ruta[8][2] = { {0,-18}, {22,-18}, {30,-8}, {30,10}, {20,19}, {-20,19}, {-30,8}, {-26,-16} };
@@ -1944,6 +2041,8 @@ static const Block *mapa(int *n)
     case PUERTAS: M(m_sala)
     case BOSQUE: M(m_bosque)
     case EDITOR: M(m_editor)
+    case ZOMBIES: M(m_zombie)
+    case VILLA: M(m_villa)
     default:
         if (sel_map == 1) M(m_ciudad)
         if (sel_map == 2) M(m_montana)
@@ -2029,6 +2128,23 @@ static void go(int s)
     }
     if (s == EDITOR) { cargar_nivel(); probando = 0; cx_ = cz_ = 0; cy_ = 0; cz_ = 2; camDist = 13; camPitch = 0.7f;
         say("Editando. SELECT: probar"); }
+    if (s == ZOMBIES) {
+        hp = 100; oleada = 1; porsalir = 7; municion = 12; rec_z = cadencia = rastro = bajas = 0;
+        puntos = 0; pz = 0; camDist = 12; camPitch = 0.7f;
+        memset(dropt, 0, sizeof dropt);
+        say("Oleada 1: CUADRADO dispara");
+    }
+    if (s == VILLA) {
+        camDist = 10; camPitch = 0.55f; pz = -8; enauto = 0; aviso = 0; vel_kart = 0;
+        mis = rand()%8; carx = 6; carz = -2; carface = 1.5708f;
+        for (i = 0; i < 6; i++) {
+            bot[i].hp = 1;
+            bot[i].x = i < 3 ? -20.0f + i*15 : (i&1 ? 5.5f : -5.5f);
+            bot[i].z = i < 3 ? (i&1 ? 5.5f : -5.5f) : -20.0f + i*12;
+            ntx[i] = bot[i].x; ntz[i] = bot[i].z;
+        }
+        say("Bienvenido a Villa Arroyo");
+    }
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
     if (s == DESASTRE) {
@@ -2797,7 +2913,7 @@ static void editor(SceCtrlData *pad, unsigned int p)
     if (cx_ < -10) cx_ = -10;
     if (cz_ > 10) cz_ = 10;
     if (cz_ < -10) cz_ = -10;
-    if (p & PSP_CTRL_SQUARE) { tipo_ = (tipo_ + 1) % 7; snd(S_CLICK); }
+    if (p & PSP_CTRL_SQUARE) { tipo_ = (tipo_ + 1) % 16; snd(S_CLICK); }
     if (p & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) {       /* cambiar de nivel */
         guardar_nivel();
         hueco = (hueco + ((p & PSP_CTRL_LEFT) ? 2 : 1)) % 3;
@@ -2817,6 +2933,173 @@ static void editor(SceCtrlData *pad, unsigned int p)
     }
 }
 
+static void zombies(int disparo, unsigned int pulsado)
+{
+    int i, j, vivos = 0;
+    timer++;
+    if (inv) inv--;
+    if (cadencia) cadencia--;
+    if (rastro) rastro--;
+    if (rec_z && --rec_z == 0) { municion = 12; snd(S_TOMA); }
+    if ((pulsado & PSP_CTRL_CIRCLE) && !rec_z && municion < 12) { rec_z = 70; snd(S_CLICK); }
+    if (disparo && !rec_z && !cadencia) {
+        if (municion <= 0) { rec_z = 70; snd(S_CLICK); }
+        else {
+            float mejord = 15, dx, dz;
+            int mejor = -1;
+            for (i = 0; i < 10; i++) if (bot[i].hp > 0) {      /* apunta al mas cercano */
+                float d = dist2(px, pz, bot[i].x, bot[i].z);
+                if (d < mejord) { mejord = d; mejor = i; }
+            }
+            if (mejor >= 0) face = atan2f(bot[mejor].x - px, bot[mejor].z - pz);
+            dx = sinf(face); dz = cosf(face);
+            municion--; cadencia = 14; rastro = 4; snd(S_COHETE);
+            mejord = 16; mejor = -1;
+            for (i = 0; i < 10; i++) if (bot[i].hp > 0) {
+                float vx = bot[i].x - px, vz = bot[i].z - pz;
+                float t = vx*dx + vz*dz, perp = fabsf(vx*dz - vz*dx);
+                if (t > 0 && t < mejord && perp < 0.9f) { mejord = t; mejor = i; }
+            }
+            rx_ = px + dx*mejord; rz_ = pz + dz*mejord;
+            if (mejor >= 0) {
+                herir(&bot[mejor], 1); snd(S_CLICK);
+                if (bot[mejor].hp <= 0) {
+                    bajas++; puntos += 10;
+                    if (rand()%4 == 0)
+                        for (j = 0; j < 4; j++) if (!dropt[j]) {
+                            dropt[j] = 1 + rand()%2; dropx[j] = bot[mejor].x; dropz[j] = bot[mejor].z; break; }
+                }
+            }
+        }
+    }
+    for (j = 0; j < 4; j++)
+        if (dropt[j] && dist2(px, pz, dropx[j], dropz[j]) < 1.5f) {
+            if (dropt[j] == 1) { hp = hp + 30 > 100 ? 100 : hp + 30; say("Botiquin: +30 vida"); }
+            else { municion = 12; rec_z = 0; say("Municion completa"); }
+            dropt[j] = 0; snd(S_CURA);
+        }
+    if (porsalir > 0 && timer % (70 - (oleada > 10 ? 10 : oleada)*4) == 0)
+        for (i = 0; i < 10; i++) if (bot[i].hp <= 0) {
+            int lado = rand()%4, r = rand()%6;
+            float c = (float)(rand()%40 - 20);
+            bot[i].x = lado < 2 ? c : (lado == 2 ? 21.0f : -21.0f);
+            bot[i].z = lado < 2 ? (lado ? 21.0f : -21.0f) : c;
+            bot[i].fase = (oleada >= 3 && r < 2) ? 1 : (oleada >= 5 && r == 2) ? 2 : 0;
+            bot[i].hp = bot[i].fase == 2 ? 5 : 2; bot[i].cool = 30; bot[i].y = 0;
+            porsalir--; break;
+        }
+    for (i = 0; i < 10; i++) {
+        Actor *a = &bot[i];
+        float d;
+        if (a->hp <= 0) continue;
+        vivos++;
+        if (a->cool) a->cool--;
+        d = dist2(a->x, a->z, px, pz);
+        if (d > 1.2f) andar(a, px, pz, a->fase == 1 ? 0.075f : a->fase == 2 ? 0.035f : 0.045f + oleada*0.002f);
+        if (d < 1.4f && !a->cool && py < 2.2f) {
+            hp -= a->fase == 2 ? 18 : 8; a->cool = 60; snd(S_ESPADA); say("Te muerden!");
+        }
+    }
+    if (px > 21) px = 21;
+    if (px < -21) px = -21;
+    if (pz > 21) pz = 21;
+    if (pz < -21) pz = -21;
+    if (hp <= 0) { fin(0, "Los zombies te devoraron"); return; }
+    if (porsalir == 0 && vivos == 0) {
+        oleada++;
+        if (oleada > 10) { fin(1, "Sobreviviste a las 10 oleadas!"); return; }
+        porsalir = 4 + oleada*3; hp = hp + 25 > 100 ? 100 : hp + 25; municion = 12; rec_z = 0;
+        snd(S_GANA); snprintf(msg, sizeof msg, "Oleada %d! +25 vida", oleada);
+    }
+}
+
+static int libre(float x, float z)
+{
+    int n, i;
+    const Block *m = mapa(&n);
+    for (i = 1; i < n; i++)
+        if (m[i].h > 1 && fabsf(x - m[i].x) < m[i].w/2 + 0.4f && fabsf(z - m[i].z) < m[i].d/2 + 0.4f) return 0;
+    return fabsf(x) < 40 && fabsf(z) < 40;
+}
+
+static void auto_villa(SceCtrlData *pad, unsigned int p)
+{
+    int i, n;
+    const Block *m = mapa(&n);
+    float giro = (pad->Lx - 128)/128.0f, ox = carx, oz = carz;
+    timer++;
+    if (fabsf(giro) < 0.25f) giro = 0;
+    if (pad->Buttons & PSP_CTRL_LEFT) giro = -1;
+    if (pad->Buttons & PSP_CTRL_RIGHT) giro = 1;
+    if (pad->Buttons & PSP_CTRL_CROSS) vel_kart += 0.006f; else vel_kart *= 0.985f;
+    if (pad->Buttons & PSP_CTRL_SQUARE) vel_kart -= 0.012f;
+    if (vel_kart > 0.3f) vel_kart = 0.3f;
+    if (vel_kart < -0.1f) vel_kart = -0.1f;
+    if (fabsf(vel_kart) > 0.02f) face -= giro*0.045f*(vel_kart < 0 ? -1 : 1);
+    carx += sinf(face)*vel_kart; carz += cosf(face)*vel_kart;
+    for (i = 1; i < n; i++)
+        if (m[i].h > 1 && fabsf(carx - m[i].x) < m[i].w/2 + 1.1f && fabsf(carz - m[i].z) < m[i].d/2 + 1.1f) {
+            if (fabsf(vel_kart) > 0.1f) snd(S_BOOM);
+            carx = ox; carz = oz; vel_kart *= -0.3f; break;
+        }
+    if (carx > 40) carx = 40;
+    if (carx < -40) carx = -40;
+    if (carz > 40) carz = 40;
+    if (carz < -40) carz = -40;
+    carface = face; camYaw = face; px = carx; pz = carz; py = 0;
+    if (dist2(px, pz, mpt[mis][0], mpt[mis][1]) < 2.5f && rol) {
+        dinero += 30 + rol*10; snd(S_DING); aviso = 120; mis = (mis + 1 + rand()%7) % 8;
+        snprintf(msg, sizeof msg, "Mision cumplida! Dinero $%d", dinero);
+    }
+    if ((p & PSP_CTRL_TRIANGLE) && fabsf(vel_kart) < 0.06f) {
+        float sx[4] = { cosf(face)*2.4f, -cosf(face)*2.4f, -sinf(face)*2.6f, sinf(face)*2.6f };
+        float sz[4] = { -sinf(face)*2.4f, sinf(face)*2.4f, -cosf(face)*2.6f, cosf(face)*2.6f };
+        for (i = 0; i < 4; i++)
+            if (libre(carx + sx[i], carz + sz[i])) {
+                enauto = 0; px = carx + sx[i]; pz = carz + sz[i]; vel_kart = 0;
+                camYaw = face; say("Bajaste del auto"); return;
+            }
+        say("No hay espacio para bajar");
+    }
+}
+
+static void villa(int usar, unsigned int pulsado)
+{
+    int i, e = -1;
+    timer++;
+    if (aviso) aviso--;
+    if ((pulsado & PSP_CTRL_TRIANGLE) && !enauto && dist2(px, pz, carx, carz) < 3.8f) {
+        enauto = 1; face = carface; camYaw = face; vel_kart = 0; px = carx; pz = carz; snd(S_TOMA);
+        say("En el auto. X acelera, CUADRADO frena");
+        return;
+    }
+    for (i = 0; i < 4; i++) if (dist2(px, pz, edif[i][0], edif[i][1]) < 3.5f) e = i;
+    if (e >= 0 && !aviso) say(hint[e]);
+    if (e == 0) {
+        if (usar) { perfil.camisa = (perfil.camisa + 1) % 8; snd(S_CLICK); save(); }
+        if (pulsado & PSP_CTRL_CIRCLE) {
+            perfil.acc = (perfil.acc + 1) % NACC; snd(S_TOMA); save();
+            snprintf(msg, sizeof msg, "Accesorio: %s", nacc[perfil.acc]); aviso = 90;
+        }
+    } else if (e > 0 && usar) {
+        if (rol == rol_de[e]) { rol = 0; snprintf(msg, sizeof msg, "Dejaste el trabajo"); }
+        else { rol = rol_de[e]; snprintf(msg, sizeof msg, "Ahora eres %s! Ve a la torre amarilla", nrol[rol]); }
+        snd(S_DING); aviso = 150;
+    }
+    if (rol && dist2(px, pz, mpt[mis][0], mpt[mis][1]) < 2.5f) {
+        dinero += 30 + rol*10; snd(S_DING); aviso = 120; mis = (mis + 1 + rand()%7) % 8;
+        snprintf(msg, sizeof msg, "Mision cumplida! Dinero $%d", dinero);
+    }
+    for (i = 0; i < 6; i++) {            /* vecinos paseando por las aceras */
+        Actor *a = &bot[i];
+        if (dist2(a->x, a->z, ntx[i], ntz[i]) < 1.5f) {
+            if (i < 3) { ntx[i] = (float)(rand()%73 - 36); ntz[i] = (i&1) ? 5.5f : -5.5f; }
+            else { ntz[i] = (float)(rand()%73 - 36); ntx[i] = (i&1) ? 5.5f : -5.5f; }
+        }
+        andar(a, ntx[i], ntz[i], 0.04f);
+    }
+}
+
 static const char abc[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
 
 static void menus(unsigned int p)
@@ -2826,24 +3109,25 @@ static void menus(unsigned int p)
     int ok = (p & PSP_CTRL_CROSS) != 0, atras = (p & PSP_CTRL_CIRCLE) != 0;
     face += 0.02f;
     if (scene == MENU) {
-        if (up) sel = (sel + 13) % 14;
-        if (dn) sel = (sel + 1) % 14;
+        if (up) sel = (sel + 15) % 16;
+        if (dn) sel = (sel + 1) % 16;
         if (ok) {
-            if (sel < 12) go(OBBY + sel);
-            else if (sel == 12) go(LOBBY);
+            if (sel < 14) go(OBBY + sel);
+            else if (sel == 14) go(LOBBY);
             else go(AVATAR);
         }
     } else if (scene == AVATAR) {
         int d = (de || ok) ? 1 : iz ? -1 : 0;
-        if (up) sel = (sel + 6) % 7;
-        if (dn) sel = (sel + 1) % 7;
+        if (up) sel = (sel + 7) % 8;
+        if (dn) sel = (sel + 1) % 8;
         if (sel == 0) perfil.camisa = (perfil.camisa + d + 8) % 8;
         if (sel == 1) perfil.pantalon = (perfil.pantalon + d + 8) % 8;
         if (sel == 2) perfil.piel = (perfil.piel + d + 4) % 4;
         if (sel == 3 && d) perfil.gorra ^= 1;
-        if (sel == 4 && ok) { scene = NOMBRE; letra = 0; return; }
-        if (sel == 5 && ok) { perfil.camisa = 0; perfil.pantalon = 4; perfil.piel = 0; perfil.gorra = 0; }
-        if (atras || (sel == 6 && ok)) { save(); go(MENU); }
+        if (sel == 4) perfil.acc = (perfil.acc + d + NACC) % NACC;
+        if (sel == 5 && ok) { scene = NOMBRE; letra = 0; return; }
+        if (sel == 6 && ok) { perfil.camisa = 0; perfil.pantalon = 4; perfil.piel = 0; perfil.gorra = 0; perfil.acc = 0; }
+        if (atras || (sel == 7 && ok)) { save(); go(MENU); }
     } else {
         int len = strlen(perfil.nombre), n = strlen(abc), k;
         const char *q;
@@ -2859,7 +3143,7 @@ static void menus(unsigned int p)
             len = strlen(perfil.nombre);
             while (len && perfil.nombre[len-1] == ' ') perfil.nombre[--len] = 0;
             if (!len) strcpy(perfil.nombre, "Noob");
-            save(); scene = AVATAR; sel = 4;
+            save(); scene = AVATAR; sel = 5;
         }
     }
 }
@@ -2944,13 +3228,14 @@ static void update(SceCtrlData *pad, unsigned int pressed)
 
     if (scene == CARRERA) { carrera(pad); return; }
     if (scene == EDITOR) { editor(pad, pressed); return; }
+    if (scene == VILLA && enauto) { auto_villa(pad, pressed); return; }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
     if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
     if (b & (PSP_CTRL_RTRIGGER | PSP_CTRL_RIGHT)) camYaw -= 0.05f;
     if ((b & PSP_CTRL_UP) && camPitch < 1.3f) camPitch += 0.03f;
     if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f) camPitch -= 0.03f;
-    if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO) camDist = camDist >= 17 ? 5 : camDist + 4;
+    if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO && scene != VILLA) camDist = camDist >= 17 ? 5 : camDist + 4;
 
     if (swing) swing--;
     if (recarga) recarga--;
@@ -2997,7 +3282,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         }
     }
 
-    if (scene == DESASTRE || scene == ABANDONADO || scene == CARCEL)
+    if (scene == DESASTRE || scene == ABANDONADO || scene == CARCEL || scene == ZOMBIES || scene == VILLA)
         for (i = 1; i < n; i++) {
             const Block *k = &map[i];
             if (k->y + k->h - py > 1.05f && fabsf(px - k->x) < k->w/2 + 0.2f && fabsf(pz - k->z) < k->d/2 + 0.2f) {
@@ -3018,8 +3303,10 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case CARCEL: carcel((pressed & PSP_CTRL_SQUARE) != 0); break;
     case PUERTAS: puertas((pressed & PSP_CTRL_SQUARE) != 0); break;
     case BOSQUE: bosque((pressed & PSP_CTRL_SQUARE) != 0); break;
+    case ZOMBIES: zombies((b & PSP_CTRL_SQUARE) != 0, pressed); break;
+    case VILLA: villa((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
     case LOBBY:
-        for (i = 0; i < 12; i++) {
+        for (i = 0; i < 14; i++) {
             const Block *k = &m_lobby[i+1];
             float d = dist2(px, pz, k->x, k->z);
             if (d < 4) say(nombres[i]);
@@ -3106,10 +3393,104 @@ static void kart(float x, float z, float a, unsigned int c, unsigned int camisa)
     sceGumLoadIdentity();
 }
 
+static unsigned int cielo_villa(void)
+{
+    float b = 0.5f + 0.5f*cosf((timer % 10800)/10800.0f*6.2832f);
+    return RGB((int)(15 + 120*b), (int)(20 + 175*b), (int)(50 + 190*b));
+}
+
+static void coche(float x, float z, float a, unsigned int c)
+{
+    ScePspFVector3 pos = { x, 0, z };
+    int k;
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+    sceGumTranslate(&pos);
+    sceGumRotateY(a);
+    box(0,0.3f,0, 1.5f,0.5f,3.2f, c);
+    box(0,0.8f,-0.2f, 1.3f,0.55f,1.7f, c);
+    box(0,0.85f,0.65f, 1.2f,0.4f,0.06f, RGB(150,210,240));
+    box(0,0.85f,-1.05f, 1.2f,0.4f,0.06f, RGB(150,210,240));
+    box(-0.5f,0.4f,1.6f, 0.25f,0.2f,0.05f, RGB(255,240,160));
+    box( 0.5f,0.4f,1.6f, 0.25f,0.2f,0.05f, RGB(255,240,160));
+    for (k = 0; k < 4; k++)
+        box((k&1) ? 0.8f : -0.8f, 0, (k&2) ? 1.0f : -1.0f, 0.3f,0.6f,0.6f, RGB(25,25,25));
+    sceGumLoadIdentity();
+}
+
+static void dibujar_villa(void)
+{
+    int i, k;
+    static const unsigned int cv[6] = { RGB(230,90,60), RGB(60,150,220), RGB(240,200,50),
+                                        RGB(90,190,110), RGB(200,100,200), RGB(240,240,240) };
+    caja(0,0.01f,0, 84,0.04f,8, RGB(70,70,78), 0);
+    caja(0,0.012f,0, 8,0.04f,84, RGB(70,70,78), 0);
+    for (k = -10; k <= 10; k++) {
+        box(k*4.0f,0.06f,0, 2,0.02f,0.3f, RGB(240,220,80));
+        box(0,0.062f,k*4.0f, 0.3f,0.02f,2, RGB(240,220,80));
+    }
+    for (k = -2; k <= 2; k++) {                       /* farolas */
+        box(k*16.0f,0,4.8f, 0.2f,3.2f,0.2f, RGB(90,90,95)); box(k*16.0f,3.2f,4.8f, 0.6f,0.25f,0.6f, RGB(255,240,150));
+        box(4.8f,0,k*16.0f, 0.2f,3.2f,0.2f, RGB(90,90,95)); box(4.8f,3.2f,k*16.0f, 0.6f,0.25f,0.6f, RGB(255,240,150));
+    }
+    /* casas */
+    box(-23,0,17, 2,0.6f,3.5f, RGB(245,245,250)); box(-17,0,15, 2,0.8f,2, RGB(120,75,40));
+    box(23,0,17, 2,0.6f,3.5f, RGB(245,245,250));  box(17,0,13, 3,0.7f,1.2f, RGB(150,60,60));
+    /* tienda */
+    box(-20,0,-17, 8,1,1, RGB(120,75,40));
+    for (k = 0; k < 4; k++) box(-23 + k*2.0f,1,-17, 0.9f,0.7f,0.6f, cv[k]);
+    /* hospital */
+    box(17,0,-16, 2,0.6f,3.5f, RGB(250,250,250)); box(23,0,-16, 2,0.6f,3.5f, RGB(250,250,250));
+    box(20,1.5f,-17.6f, 2.4f,0.6f,0.1f, RGB(220,30,30)); box(20,0.6f,-17.6f, 0.6f,2.4f,0.1f, RGB(220,30,30));
+    /* comisaria y correos */
+    box(-20,0,-32, 4,1,1.2f, RGB(110,110,120)); box(-23,0,-27, 0.2f,3,0.2f, RGB(30,40,100));
+    box(20,0,-31, 1,1.4f,1, RGB(40,80,200)); box(23,0,-28, 2,0.8f,1, RGB(210,190,150));
+    /* parque */
+    box(0,0,30, 7,0.7f,7, RGB(150,150,155)); box(0,0.7f,30, 6,0.15f,6, RGB(60,140,230));
+    box(0,0.7f,30, 1,2,1, RGB(170,170,175)); box(0,2.7f,30, 2,0.2f,2, RGB(90,170,250));
+    for (k = 0; k < 6; k++) {
+        float x = (k&1) ? 12.0f : -12.0f, z = 26.0f + (k/2)*6;
+        box(x,0,z, 0.7f,2.4f,0.7f, RGB(100,65,35)); box(x,2.2f,z, 3,1.4f,3, RGB(40,130,50));
+    }
+    coche(carx, carz, carface, RGB(220,40,40));
+    coche(-30,-6.5f,1.5708f, RGB(50,100,220));
+    for (i = 0; i < 6; i++)
+        avatar(bot[i].x, 0, bot[i].z, bot[i].face, cv[(i+2)%6], RGB(50,50,70), pieles[i%3], i&1, 0);
+    if (rol) {
+        float x = mpt[mis][0], z = mpt[mis][1];
+        box(x,0,z, 0.5f,10,0.5f, RGB(255,230,40));
+        box(x,0.05f,z, 3,0.05f,3, RGB(255,230,40));
+    }
+}
+
+static void dibujar_zombies(void)
+{
+    int i, k;
+    for (i = 0; i < 10; i++) if (bot[i].hp > 0) {
+        const Actor *a = &bot[i];
+        unsigned int piel = a->fase == 1 ? RGB(190,110,70) : a->fase == 2 ? RGB(70,110,60) : RGB(110,165,90);
+        avatar(a->x, fabsf(sinf(timer*0.2f + i))*0.12f, a->z, a->face,
+               a->fase == 2 ? RGB(90,40,40) : RGB(70,80,110), RGB(55,50,45), piel, 0, 0);
+    }
+    for (i = 0; i < 4; i++) if (dropt[i]) {
+        float y = 0.4f + 0.2f*sinf(timer*0.1f);
+        if (dropt[i] == 1) {
+            box(dropx[i],y,dropz[i], 0.9f,0.6f,0.6f, RGB(250,250,250));
+            box(dropx[i],y+0.6f,dropz[i], 0.5f,0.04f,0.14f, RGB(220,30,30));
+            box(dropx[i],y+0.6f,dropz[i], 0.14f,0.05f,0.5f, RGB(220,30,30));
+        } else box(dropx[i],y,dropz[i], 0.8f,0.5f,0.5f, RGB(245,200,40));
+    }
+    if (rastro)
+        for (k = 1; k < 9; k++)
+            box(px + (rx_ - px)*k/8, py + 1.5f, pz + (rz_ - pz)*k/8, 0.1f,0.1f,0.1f, RGB(255,240,120));
+}
+
 static void dibujar_editor(void)
 {
-    static const unsigned int col[7] = { RGB(160,160,165), RGB(220,50,40), RGB(40,110,220),
-        RGB(60,170,60), RGB(255,90,0), RGB(255,215,0), RGB(190,70,230) };
+    static const unsigned int col[16] = { RGB(160,160,165), RGB(220,50,40), RGB(40,110,220),
+        RGB(60,170,60), RGB(255,90,0), RGB(255,215,0), RGB(190,70,230),
+        RGB(245,215,40), RGB(250,140,30), RGB(130,60,190), RGB(250,130,190), RGB(110,210,250),
+        RGB(245,245,245), RGB(30,30,35), RGB(120,75,40), RGB(30,100,50) };
     int i, k;
     for (i = 0; i < ncubos; i++) {
         const Cubo *c = &nivel[i];
@@ -3136,7 +3517,7 @@ static void draw(void)
     int i, n;
     const Block *map;
 
-    sceGuClearColor(scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : scene == PUERTAS ? RGB(10,5,5) : scene == BOSQUE ? (ciclo >= DIA ? RGB(8,10,30) : RGB(140,200,235)) : RGB(130,190,240));
+    sceGuClearColor(scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : scene == PUERTAS ? RGB(10,5,5) : scene == VILLA ? cielo_villa() : scene == ZOMBIES ? RGB(70,60,85) : scene == BOSQUE ? (ciclo >= DIA ? RGB(8,10,30) : RGB(140,200,235)) : RGB(130,190,240));
     sceGuClearDepth(0);
     sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
@@ -3299,6 +3680,8 @@ static void draw(void)
             else box(x, y+0.8f, z, 0.8f,0.8f,0.8f, RGB(25,25,25));
         }
     }
+    if (scene == VILLA) dibujar_villa();
+    if (scene == ZOMBIES) dibujar_zombies();
     if (scene == EDITOR) dibujar_editor();
     if (scene == BOSQUE) {
         float luz = fuego > 0 ? 3 + fuego*0.07f : 0, alto = fuego*0.02f;
@@ -3420,6 +3803,14 @@ static void draw(void)
     }
     else if (scene == ABANDONADO && perso == 3) { }
     else if (scene == PUERTAS && escondido) { }
+    else if (scene == VILLA) {
+        if (!enauto) {
+            unsigned int c1 = rol == 1 ? RGB(30,60,160) : rol == 2 ? RGB(240,240,245) : rol == 3 ? RGB(60,160,70) : colores[perfil.camisa];
+            unsigned int c2 = rol ? RGB(40,40,60) : colores[perfil.pantalon];
+            avatar(px, py, pz, face, c1, c2, pieles[perfil.piel], rol == 1 || perfil.gorra, 0);
+            accesorio(px, py, pz, face, perfil.acc);
+        }
+    }
     else if (scene == EDITOR) { }
     else if (scene == BOSQUE) {
         int i2;
@@ -3474,7 +3865,7 @@ static void cartel(float x, float y, float z, const char *t)
     if (col >= 0 && col + n < 59 && fila > 3 && fila < 31) text(col, fila, RGB(255,255,255), t);
 }
 
-static const char *guia[12][4] = {
+static const char *guia[14][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Meteoros, huracan, inundacion", "o rayos. Cubrete o sube alto.", "Rondas de 30 s. START: salir." },
   { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. SELECT cambia entre", "espada, bazuca y bombas." },
@@ -3486,7 +3877,9 @@ static const char *guia[12][4] = {
   { "PRISON LIFE", "", "", "" },
   { "PUERTAS: llega a la puerta 50", "CUADRADO: entrar/salir armario", "Si parpadean las luces, escondete.", "Al Miron no lo mires (gira)." },
   { "99 NOCHES EN EL BOSQUE", "CUADRADO: talar y pegar. Lleva", "lena al fuego, come bayas y", "rescata a los 4 exploradores." },
-  { "EDITOR DE NIVELES", "X: poner  O: borrar", "CUADRADO: tipo  SELECT: probar", "Cruceta: altura y nivel 1-3." } };
+  { "EDITOR DE NIVELES", "X: poner  O: borrar", "CUADRADO: tipo  SELECT: probar", "Cruceta: altura y nivel 1-3." },
+  { "ZOMBIES: 10 oleadas", "CUADRADO: disparar (apunta solo)", "CIRCULO: recargar. Recoge botiquines.", "Salta a las cajas para huir." },
+  { "VILLA ARROYO", "Elige trabajo en un edificio con", "CUADRADO y ve al rayo amarillo.", "TRIANGULO: subir al auto." } };
 
 /* dibujito de cada juego, 34x19 */
 static void miniatura(int j, int x, int y)
@@ -3542,7 +3935,15 @@ static void miniatura(int j, int x, int y)
         R(4,11,8,8, RGB(220,50,40)); R(12,11,8,8, RGB(40,110,220)); R(12,3,8,8, RGB(240,200,40));
         R(22,3,10,2, RGB(255,255,255)); R(22,3,2,10, RGB(255,255,255)); R(30,3,2,10, RGB(255,255,255)); R(22,11,10,2, RGB(255,255,255));
         break;
-    case 12: /* lobby */
+    case 12: /* zombies */
+        R(0,0,34,19, RGB(70,60,85)); R(0,14,34,5, RGB(90,95,90)); R(12,3,10,10, RGB(110,165,90));
+        R(14,6,3,2, RGB(255,0,0)); R(19,6,3,2, RGB(255,0,0)); R(13,13,8,5, RGB(70,80,110));
+        break;
+    case 13: /* villa */
+        R(0,14,34,5, RGB(70,70,78)); R(2,5,10,9, RGB(220,90,80)); R(14,3,8,11, RGB(80,130,220));
+        R(24,7,8,7, RGB(245,205,60)); R(5,9,3,3, RGB(255,255,255)); R(17,7,3,3, RGB(255,255,255));
+        break;
+    case 14: /* lobby */
         R(0,13,34,6, RGB(80,160,70)); R(5,7,8,6, RGB(210,180,140)); R(4,4,10,3, RGB(180,50,40));
         R(23,8,3,6, RGB(110,70,35)); R(20,3,9,7, RGB(40,130,45));
         break;
@@ -3568,13 +3969,16 @@ static void hud(void)
             for (i = 0; i < 8; i++) {
                 int e = ini + i;
                 miniatura(e, 24, (7 + i*3)*8 - 5);
-                text(9, 7 + i*3, negro, e < 12 ? nombres[e] : e == 12 ? "Lobby 3D" : "Mi personaje (skin)");
+                text(9, 7 + i*3, negro, e < 14 ? nombres[e] : e == 14 ? "Lobby 3D" : "Mi personaje (skin)");
             }
             text(2, 32, negro, msg);
         } else if (scene == AVATAR) {
-            static const char *op[7] = { "Camiseta  < >", "Pantalon  < >", "Piel  < >",
-                "Gorra  < >", "Cambiar nombre", "Noob clasico", "Guardar y volver" };
-            for (i = 0; i < 7; i++) text(4, 7 + i*3, negro, op[i]);
+            static const char *op[8] = { "Camiseta  < >", "Pantalon  < >", "Piel  < >",
+                "Gorra  < >", "", "Cambiar nombre", "Noob clasico", "Guardar y volver" };
+            for (i = 0; i < 8; i++) {
+                if (i == 4) { snprintf(t, sizeof t, "Accesorio: %s  < >", nacc[perfil.acc]); text(4, 7 + i*3, negro, t); }
+                else text(4, 7 + i*3, negro, op[i]);
+            }
             text(2, 32, negro, "X: elegir   O: volver");
         } else {
             text(4, 8, negro, "Tu nombre:");
@@ -3652,7 +4056,7 @@ static void hud(void)
     }
     cartel(px, py + 3.4f, pz, perfil.nombre);
     if (scene == LOBBY)
-        for (i = 0; i < 12; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
+        for (i = 0; i < 14; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
     if (scene == TORRES) {
         static const char *eq[4] = { "Amarillo", "Rojo", "Verde", "Tu torre" };
         for (i = 0; i < 4; i++) {
@@ -3704,6 +4108,12 @@ static void hud(void)
         snprintf(t, sizeof t, "%d", puerta); cartel(0, 3.9f, 7, t);
         cartel(armx, 3.2f, armz, "Armario");
     }
+    if (scene == VILLA) {
+        static const char *ne[4] = { "Tienda", "Hospital", "Comisaria", "Correos" };
+        for (i = 0; i < 4; i++) cartel(edif[i][0], 4.6f, edif[i][1], ne[i]);
+        cartel(carx, 2.2f, carz, "Auto");
+        if (rol) cartel(mpt[mis][0], 10.5f, mpt[mis][1], "Entrega");
+    }
     if (scene == BOSQUE) {
         cartel(0, 3.5f, 0, "Fogata");
         for (i = 4; i < 8; i++) if (bot[i].fase == 0) cartel(bot[i].x, 3, bot[i].z, "Ayuda!");
@@ -3734,6 +4144,11 @@ static void hud(void)
         else snprintf(t, sizeof t, "Tarjeta: %s", llave ? "SI" : "NO");
     }
     if (scene == PUERTAS) snprintf(t, sizeof t, "Puerta %d/50  Record %d", puerta, record_puertas);
+    if (scene == ZOMBIES) {
+        if (rec_z) snprintf(t, sizeof t, "Vida %d  Recargando...  Oleada %d/10  Bajas %d", hp, oleada, bajas);
+        else snprintf(t, sizeof t, "Vida %d  Balas %d/12  Oleada %d/10  Bajas %d", hp, municion, oleada, bajas);
+    }
+    if (scene == VILLA) snprintf(t, sizeof t, "Dinero $%d  Trabajo: %s%s", dinero, nrol[rol], enauto ? "  [en auto]" : "");
     if (scene == BOSQUE) {
         snprintf(t, sizeof t, "Vida %d  Hambre %d  Fuego %d  Lena %d", hp, (int)hambre, (int)fuego, madera);
         text(1, 3, blanco, t);
@@ -3746,6 +4161,8 @@ static void hud(void)
             cartel(bot[i].x, 3.1f, bot[i].z, t);
         }
     if (scene == TORRES || scene == ESPADAS) text(1, 30, blanco, "SELECT: arma  CUADRADO: atacar");
+    if (scene == ZOMBIES) text(1, 30, blanco, "CUADRADO: disparar  CIRCULO: recargar");
+    if (scene == VILLA) text(1, 30, blanco, "TRIANGULO: auto  CUADRADO: edificio  X: acelerar");
     text(1, 32, blanco, "Cruceta/L/R: camara  TRIANGULO: zoom  START: menu");
 }
 
