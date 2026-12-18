@@ -21,7 +21,7 @@ typedef struct { unsigned int color; float x, y, z; } Vertex;
 typedef struct { float x, y, z, w, h, d; unsigned int color; } Block; /* x,z centro; y base */
 
 
-enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA, CARCEL, PUERTAS, BOSQUE, EDITOR, ZOMBIES, VILLA, HUEVO };
+enum { MENU, AVATAR, NOMBRE, LOBBY, OBBY, DESASTRE, TORRES, PIZZA, ESPADAS, FABRICA, ABANDONADO, CARRERA, CARCEL, PUERTAS, BOSQUE, EDITOR, ZOMBIES, VILLA, HUEVO, MANSION, ESCAPE };
 
 typedef struct { float x, y, z, face; int hp, cool, fase; } Actor;
 
@@ -70,6 +70,23 @@ static const int hval[5] = { 0, 1, 3, 8, 20 };
 static int hslot[4][4], hmon[4], hcarga[4], hdue[4], hlock[4], hcd[4], hstun[4], hmodo[4], htarg[4], hpad[4], hpadt[4], htick;
 static int puerta = 1, record_puertas, cerrada, hay_llave, escondido, susto, ojo;
 static float armx, armz, llx, llz, corre_z, ojox, ojoz;       /* puertas */
+static int chil, chil_t, mimica, rond, rond_t;
+static float chx, chz, rdx, rdz;
+/* mansion */
+static int mfus, mbat, mluz, mcaza, mcl, mfus_on[8], mbat_on[7];
+static float mlx, mlz;
+static const float msx[8][2] = { {-17,-18},{-1,-19},{18,-15},{-19,3},{19,2},{-15,17},{5,19},{19,18} };
+static const float mbx[7][2] = { {-19,-12},{3,-20},{19,-9},{-10,2},{10,3},{-16,11},{7,19} };
+static const float mclx[4][2] = { {-20,-4.5f},{20,5.5f},{-6,-20.5f},{6,20.5f} };
+static const float mruta[][2] = { {0,0},{1.5f,-7},{1.5f,-14},{-8,-13.5f},{-15,-14},{-8,-13.5f},{1.5f,-14},
+    {9,-16.5f},{16,-12},{9,-16.5f},{1.5f,-14},{1.5f,-7},{0,0},{-6.5f,6},{-6.5f,9},{-4,13.5f},{4,15},
+    {12,11.5f},{17,15},{12,11.5f},{4,15},{-4,13.5f},{-12,16},{-4,13.5f},{-6.5f,9},{-6.5f,5} };
+#define NRUTA ((int)(sizeof mruta / sizeof mruta[0]))
+/* escapa de la prision */
+static int eck, ecatch;
+static const float ecp[5][2] = { {0,0},{32,0},{54,0},{82,6},{102,6} };
+static const float ehz[5][5] = { {46,0,3.6f,0.045f,0}, {57,0,3.8f,0.04f,1.0f}, {94,6,2.6f,0.05f,0},
+                                 {97,6,2.6f,0.05f,3.1416f}, {135,6,4.5f,0.04f,0} };
 static int perso, hab, sprint, aturdido, vuelta, punto, puesto, salida;
 static float vel_kart;
 static int clave;   /* boton que pide el generador: 0 X, 1 O, 2 triangulo */
@@ -1864,17 +1881,35 @@ static const Block m_lobby[] = {
     {0,-1,0, 36,1,36, RGB(90,170,80)},
     {-12,0,10, 3,4,1, RGB(230,120,30)}, {-6,0,13, 3,4,1, RGB(200,40,40)},
     {0,0,14, 3,4,1, RGB(40,90,210)},    {6,0,13, 3,4,1, RGB(240,220,60)},
-    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)}, {-14,0,-10, 3,4,1, RGB(255,130,0)}, {14,0,-10, 3,4,1, RGB(110,60,30)}, {0,0,-18, 3,4,1, RGB(20,90,40)}, {-14,0,0, 3,4,1, RGB(255,255,255)}, {14,0,0, 3,4,1, RGB(90,120,60)}, {10,0,-20, 3,4,1, RGB(255,180,60)}, {-10,0,-20, 3,4,1, RGB(250,235,160)} };
-static const char *nombres[15] = { "Obby", "Desastres naturales", "Guerra de torres",
+    {12,0,10, 3,4,1, RGB(150,150,160)}, {0,0,-14, 3,4,1, RGB(110,50,150)} , {-7,0,-13, 3,4,1, RGB(60,20,20)}, {7,0,-13, 3,4,1, RGB(30,200,200)}, {-14,0,-10, 3,4,1, RGB(255,130,0)}, {14,0,-10, 3,4,1, RGB(110,60,30)}, {0,0,-18, 3,4,1, RGB(20,90,40)}, {-14,0,0, 3,4,1, RGB(255,255,255)}, {14,0,0, 3,4,1, RGB(90,120,60)}, {10,0,-20, 3,4,1, RGB(255,180,60)}, {-10,0,-20, 3,4,1, RGB(250,235,160)}, {-18,0,-16, 3,4,1, RGB(40,20,60)}, {18,0,-16, 3,4,1, RGB(235,110,30)} };
+static const char *nombres[17] = { "Obby", "Desastres naturales", "Guerra de torres",
     "Pizzeria", "Sword Fight on the Heights", "Fabrica de monstruos",
     "Abandonados", "Carreras",
     "La Carcel", "Puertas",
     "99 noches en el bosque",
     "Editor de niveles",
-    "Zombies", "Villa Arroyo", "Roba el Huevo" };
+    "Zombies", "Villa Arroyo", "Roba el Huevo", "Noche en la Mansion", "Escapa de la prision" };
 static const Block m_huevo[] = { {0,-1,0, 66,1,66, RGB(95,165,85)},
     {0,0,33, 66,3,1, RGB(120,120,130)}, {0,0,-33, 66,3,1, RGB(120,120,130)},
     {33,0,0, 1,3,66, RGB(120,120,130)}, {-33,0,0, 1,3,66, RGB(120,120,130)} };
+#define PAP RGB(78,52,58)
+#define MAD RGB(95,60,35)
+static const Block m_mansion[] = { {0,-1,0, 46,1,46, RGB(40,28,22)},
+    {0,0,22.5f, 46,4,1, PAP}, {0,0,-22.5f, 46,4,1, PAP}, {22.5f,0,0, 1,4,46, PAP}, {-22.5f,0,0, 1,4,46, PAP},
+    {-18,0,-6, 8,4,0.6f, PAP}, {-5.5f,0,-6, 11,4,0.6f, PAP}, {7.5f,0,-6, 9,4,0.6f, PAP}, {18.5f,0,-6, 7,4,0.6f, PAP},
+    {-12.5f,0,7, 9,4,0.6f, PAP}, {1.5f,0,7, 13,4,0.6f, PAP}, {16.5f,0,7, 11,4,0.6f, PAP}, {-21,0,7, 2,4,0.6f, PAP},
+    {-8,0,-18.5f, 0.6f,4,7, PAP}, {-8,0,-9, 0.6f,4,6, PAP}, {9,0,-20, 0.6f,4,4, PAP}, {9,0,-10.5f, 0.6f,4,9, PAP},
+    {-4,0,9.5f, 0.6f,4,5, PAP}, {-4,0,18.5f, 0.6f,4,7, PAP}, {12,0,8.5f, 0.6f,4,3, PAP}, {12,0,17.5f, 0.6f,4,9, PAP},
+    {-14,0,-10, 3,1,1.6f, MAD}, {3,0,-12, 2,1.2f,2, MAD}, {16,0,-18, 3,1,1.5f, MAD},
+    {-14,0,14, 2.5f,1,1.5f, MAD}, {8,0,2, 2,1,3, MAD}, {-12,0,0, 1.5f,1,3, MAD} };
+static const Block m_escape[] = { {0,-1,0, 12,1,16, RGB(120,120,130)},
+    {0,0,-8.25f, 12.5f,4,0.5f, RGB(150,150,155)}, {-6.25f,0,0, 0.5f,4,16, RGB(150,150,155)}, {6.25f,0,0, 0.5f,4,16, RGB(150,150,155)},
+    {0,-1,12, 8,1,8, RGB(140,140,150)}, {-3,-1,21, 4,1,4, RGB(170,120,60)}, {3,-1,27, 4,1,4, RGB(170,120,60)},
+    {0,-1,35, 10,1,10, RGB(90,160,90)}, {0,-1,46, 3,1,10, RGB(170,170,180)}, {0,-1,57, 9,1,9, RGB(90,160,90)},
+    {-3,0.5f,66, 3,1,3, RGB(200,90,60)}, {3,2,70, 3,1,3, RGB(200,90,60)}, {-3,3.5f,74, 3,1,3, RGB(200,90,60)}, {3,5,78, 3,1,3, RGB(200,90,60)},
+    {0,5,84, 8,1,8, RGB(90,160,90)}, {0,5,94, 2,1,8, RGB(170,170,180)}, {0,5,104, 8,1,8, RGB(90,160,90)},
+    {-3,5,113, 3,1,3, RGB(70,120,220)}, {3,5,118, 3,1,3, RGB(70,120,220)}, {-3,5,123, 3,1,3, RGB(70,120,220)}, {3,5,128, 3,1,3, RGB(70,120,220)},
+    {0,5,136, 10,1,10, RGB(240,200,60)} };
 static const Block m_noche[] = { {0,-1,0, 36,1,36, RGB(35,50,40)},
     /* cabana oeste */
     {-9,0,4, 6,3,0.6f, RGB(95,60,35)}, {-11.7f,0,1, 0.6f,3,6, RGB(95,60,35)}, {-9,0,-2, 6,3,0.6f, RGB(95,60,35)},
@@ -2056,6 +2091,8 @@ static const Block *mapa(int *n)
     case ZOMBIES: M(m_zombie)
     case VILLA: M(m_villa)
     case HUEVO: M(m_huevo)
+    case MANSION: M(m_mansion)
+    case ESCAPE: M(m_escape)
     default:
         if (sel_map == 1) M(m_ciudad)
         if (sel_map == 2) M(m_montana)
@@ -2174,6 +2211,21 @@ static void go(int s)
         for (b = 1; b < 4; b++) { bot[b-1].x = hbx[b]*0.7f; bot[b-1].z = hbz[b]*0.7f; bot[b-1].hp = 1; bot[b-1].cool = 60*b; }
         px = 0; pz = -17; face = camYaw = 0; camDist = 11; camPitch = 0.6f;
         say("Lleva huevos a tu base y roba los ajenos");
+    }
+    if (s == MANSION) {
+        int k, n = 0;
+        mfus = 0; mbat = 100; mluz = 1; mcaza = 0; mcl = 0; escondido = 0;
+        for (k = 0; k < 8; k++) mfus_on[k] = 0;
+        while (n < 4) { k = rand()%8; if (!mfus_on[k]) { mfus_on[k] = 1; n++; } }
+        for (k = 0; k < 7; k++) mbat_on[k] = 1;
+        bot[0].x = -15; bot[0].z = -14; bot[0].fase = 4; bot[0].hp = 0; mlx = bot[0].x; mlz = bot[0].z;
+        px = 0; pz = -1; camDist = 5.5f; camPitch = 0.3f;
+        say("Encuentra 4 fusibles. Sin ruido...");
+    }
+    if (s == ESCAPE) {
+        eck = ecatch = 0; px = 0; pz = 1; camDist = 9; camPitch = 0.5f;
+        bot[0].x = 0; bot[0].z = -6; bot[0].y = 0; bot[0].hp = 0;
+        say("Escapa de la celda. Bruno vigila");
     }
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
@@ -2913,6 +2965,101 @@ static void huevo(int golpe, unsigned int pressed)
     for (b = 1; b < 4; b++) if (hmon[b] >= HMETA) { fin(0, "Un rival junto 500 monedas primero"); return; }
 }
 
+static void mansion(int accion, unsigned int pressed)
+{
+    Actor *so = &bot[0], *es = &bot[1];
+    int i;
+    float d, dx, dz;
+    timer++;
+    if ((pressed & PSP_CTRL_CIRCLE) && mbat > 0) { mluz ^= 1; snd(S_CLICK); }
+    if (mluz && timer % 50 == 0 && --mbat <= 0) { mbat = 0; mluz = 0; say("Sin bateria! Busca pilas"); }
+    if (accion) {
+        if (escondido) { escondido = 0; snd(S_CLICK); }
+        else for (i = 0; i < 4; i++)
+            if (dist2(px, pz, mclx[i][0], mclx[i][1]) < 2.3f) { escondido = 1; mcl = i; snd(S_CLICK); break; }
+    }
+    if (!escondido) {
+        for (i = 0; i < 8; i++)
+            if (mfus_on[i] && dist2(px, pz, msx[i][0], msx[i][1]) < 1.4f) {
+                mfus_on[i] = 0; mfus++; snd(S_DING);
+                if (mfus == 2) {
+                    es->hp = 1; es->x = px < 0 ? 18.0f : -18.0f; es->z = pz < 0 ? 18.0f : -18.0f;
+                    say("Algo despierta... La Estatua");
+                } else if (mfus >= 4) say("Fusibles listos! Puerta norte");
+                else say("Fusible encontrado");
+            }
+        for (i = 0; i < 7; i++)
+            if (mbat_on[i] && dist2(px, pz, mbx[i][0], mbx[i][1]) < 1.3f) {
+                mbat_on[i] = 0; mbat += 35; if (mbat > 100) mbat = 100; snd(S_CURA); say("Pilas! +35");
+            }
+        if (pz > 20.4f && fabsf(px) < 2.2f) {
+            if (mfus >= 4) { fin(1, "Escapaste de la mansion!"); return; }
+            say("La puerta no abre: faltan fusibles");
+        }
+    }
+    /* La Sombra */
+    d = dist2(px, pz, so->x, so->z);
+    if (so->hp == 0) {
+        andar(so, mruta[so->fase][0], mruta[so->fase][1], 0.055f);
+        if (dist2(so->x, so->z, mruta[so->fase][0], mruta[so->fase][1]) < 1.2f) so->fase = (so->fase + 1) % NRUTA;
+        if (!escondido && d < (mluz ? 12 : 8)) { so->hp = 1; snd(S_VIENTO); say("La Sombra te vio!"); }
+    } else {
+        if (escondido || d > 15) {
+            int k, mejor = 0; float bd = 999;
+            so->hp = 0;
+            for (k = 0; k < NRUTA; k++) { float q = dist2(so->x, so->z, mruta[k][0], mruta[k][1]); if (q < bd) { bd = q; mejor = k; } }
+            so->fase = mejor;
+        } else andar(so, px, pz, 0.095f);
+        if (!escondido && d < 1.3f) { fin(0, "La Sombra te atrapo"); return; }
+    }
+    if (dist2(so->x, so->z, mlx, mlz) < 0.012f) {
+        if (++so->cool > 90) { so->cool = 0; if (so->hp) so->hp = 0; else so->fase = (so->fase + 1) % NRUTA; }
+    } else so->cool = 0;
+    mlx = so->x; mlz = so->z;
+    if (d < 9 && timer % 50 == 0) snd(S_CLICK);
+    if (escondido && dist2(so->x, so->z, mclx[mcl][0], mclx[mcl][1]) < 2.6f) {
+        if (++mcaza > 120) { fin(0, "La Sombra te encontro"); return; }
+    } else mcaza = 0;
+    /* La Estatua: solo se mueve si no la miras */
+    if (es->hp) {
+        int visto;
+        dx = es->x - px; dz = es->z - pz; d = sqrtf(dx*dx + dz*dz);
+        visto = d > 0.1f && (sinf(camYaw)*dx + cosf(camYaw)*dz)/d > 0.55f;
+        if (!visto && !escondido) andar(es, px, pz, 0.08f);
+        if (!escondido && d < 1.4f) { fin(0, "La Estatua te alcanzo"); return; }
+    }
+}
+
+static void esc_volver(const char *m)
+{
+    ecatch++; oof();
+    px = 0; pz = ecp[eck][0] + (eck ? 0 : 1); py = ecp[eck][1] + 0.02f; vy = 0;
+    bot[0].x = 0; bot[0].z = ecp[eck][0] - 14; bot[0].y = ecp[eck][1]; bot[0].hp = 1;
+    say(m);
+}
+static float esc_haz(int i) { return ehz[i][2]*sinf(timer*ehz[i][3] + ehz[i][4]); }
+
+static void escape_prision(void)
+{
+    Actor *b = &bot[0];
+    int i;
+    timer++;
+    if (!b->hp) {
+        if (pz > 5) { b->hp = 1; snd(S_TRUENO); say("Bruno te ve! CORRE"); }
+    } else {
+        seguir(b, px, pz, 0.072f + eck*0.009f);
+        b->y += (py - b->y)*0.12f;
+        if (dist2(px, pz, b->x, b->z) < 1.6f && fabsf(b->y - py) < 2.5f) { esc_volver("Bruno te atrapo! Al ultimo checkpoint"); return; }
+    }
+    for (i = 0; i < 5; i++)
+        if (fabsf(px - esc_haz(i)) < 1.2f && fabsf(pz - ehz[i][0]) < 0.9f && py < ehz[i][1] + 1.2f && py > ehz[i][1] - 1) {
+            esc_volver("Te golpeo una barra!"); return; }
+    if (py < -3) { esc_volver("Lava! Al ultimo checkpoint"); return; }
+    for (i = eck + 1; i < 5; i++)
+        if (pz >= ecp[i][0] && ground && fabsf(py - ecp[i][1]) < 0.6f) { eck = i; snd(S_DING); say("Checkpoint guardado!"); }
+    if (pz > 140.5f && py > 4) { fin(1, "ESCAPASTE de la prision de Bruno!"); return; }
+}
+
 static void nueva_sala(void)
 {
     px = 0; pz = -5.5f; py = vy = 0; face = camYaw = 0; escondido = 0;
@@ -2925,6 +3072,13 @@ static void nueva_sala(void)
     ojox = 0; ojoz = 3;
     snprintf(msg, sizeof msg, cerrada ? "Cerrada: busca la llave" :
              susto ? "Las luces parpadean... ESCONDETE" : ojo ? "No mires al Miron" : "Sigue a la puerta");
+    chil = chil_t = mimica = rond = rond_t = 0;
+    if (!susto && !ojo) {
+        int r = rand()%100;
+        if (puerta > 6 && r < 18) { chil = 1; chil_t = 120 + rand()%240; say("Escuchas susurros... mira cuando grite"); }
+        else if (puerta > 8 && r < 34) { mimica = 3; say("Esa puerta no se ve bien..."); }
+        else if (puerta > 10 && r < 50) { rond = 1; chil_t = 100; say("Hay pasos detras de ti"); }
+    }
 }
 
 static void puertas(int accion)
@@ -2950,8 +3104,41 @@ static void puertas(int accion)
             if (++ojo > 100) { fin(0, "No debias mirarlo"); return; }
         } else if (ojo > 1) ojo--;
     }
+    if (chil) {                               /* El Chillon: hay que mirarlo */
+        if (chil == 1) {
+            if (--chil_t <= 0) {
+                float a = camYaw + ((rand()&1) ? 2.2f : -2.2f);
+                chx = px + sinf(a)*3; chz = pz + cosf(a)*3;
+                if (chx > 5.2f) chx = 5.2f;
+                if (chx < -5.2f) chx = -5.2f;
+                if (chz > 6) chz = 6;
+                if (chz < -5.8f) chz = -5.8f;
+                chil = 2; chil_t = 130; snd(S_TRUENO); say("CHILLON! Mirale!");
+            }
+        } else {
+            float dx = chx - px, dz = chz - pz, d = sqrtf(dx*dx + dz*dz);
+            if (d > 0.1f && (sinf(camYaw)*dx + cosf(camYaw)*dz)/d > 0.7f) { chil = 0; snd(S_TOMA); say("Lo miraste. Se fue"); }
+            else if (--chil_t <= 0) { fin(0, "El Chillon te grito"); return; }
+        }
+    }
+    if (mimica && accion && dist2(px, pz, 0, 6.5f) < 3.2f) {
+        snd(S_BOOM);
+        if (--mimica <= 0) say("Era la Mimica! La derrotaste"); else say("La puerta ruge... sigue!");
+    }
+    if (rond == 1) {                          /* El Rondador */
+        if (--chil_t <= 0) { rond = 2; rdx = 0; rdz = -8.5f; rond_t = 0; snd(S_VIENTO); say("Corre! Algo te persigue"); }
+    } else if (rond == 2) {
+        float tx = escondido ? armx : px, tz = escondido ? armz : pz;
+        float dx = tx - rdx, dz = tz - rdz, d = sqrtf(dx*dx + dz*dz);
+        if (!escondido) {
+            if (d > 0.01f) { rdx += dx/d*0.118f; rdz += dz/d*0.118f; }
+            if (d < 1.4f) { fin(0, "El Rondador te atrapo"); return; }
+        } else if (d > 2.4f) { rdx += dx/d*0.1f; rdz += dz/d*0.1f; }
+        else if (++rond_t > 150) { rond = 0; snd(S_VIENTO); say("Se fue. Sal con cuidado"); }
+    }
     if (pz > 6.4f) {
         if (fabsf(px) < 1.3f && !cerrada && !escondido) {
+            if (mimica) { fin(0, "Era la Mimica!"); return; }
             puerta++; snd(S_TOMA);
             if (puerta > record_puertas) record_puertas = puerta;
             if (puerta > 50) { fin(1, "Cruzaste las 50 puertas!"); return; }
@@ -3313,11 +3500,11 @@ static void menus(unsigned int p)
     int ok = (p & PSP_CTRL_CROSS) != 0, atras = (p & PSP_CTRL_CIRCLE) != 0;
     face += 0.02f;
     if (scene == MENU) {
-        if (up) sel = (sel + 16) % 17;
-        if (dn) sel = (sel + 1) % 17;
+        if (up) sel = (sel + 18) % 19;
+        if (dn) sel = (sel + 1) % 19;
         if (ok) {
-            if (sel < 15) go(OBBY + sel);
-            else if (sel == 15) go(LOBBY);
+            if (sel < 17) go(OBBY + sel);
+            else if (sel == 17) go(LOBBY);
             else go(AVATAR);
         }
     } else if (scene == AVATAR) {
@@ -3487,7 +3674,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         }
     }
 
-    if (scene == DESASTRE || scene == ABANDONADO || scene == CARCEL || scene == ZOMBIES || scene == VILLA || scene == HUEVO)
+    if (scene == DESASTRE || scene == ABANDONADO || scene == CARCEL || scene == ZOMBIES || scene == VILLA || scene == HUEVO || scene == MANSION)
         for (i = 1; i < n; i++) {
             const Block *k = &map[i];
             if (k->y + k->h - py > 1.05f && fabsf(px - k->x) < k->w/2 + 0.2f && fabsf(pz - k->z) < k->d/2 + 0.2f) {
@@ -3500,10 +3687,12 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         if (scene == ESPADAS) { hp -= 25; px = pz = vy = 0; py = 4; }
         else if (scene == OBBY || scene == LOBBY) { px = py = pz = vy = 0; say("Te caiste"); }
         else if (scene == TORRES) { px = vy = 0; pz = -26; py = 2; say("Te caiste al vacio"); }
+        else if (scene == ESCAPE) esc_volver("Te caiste!");
         else { px = py = pz = vy = 0; }
     }
 
     if (scene == PUERTAS && escondido) { px = armx; pz = armz; py = vy = 0; }
+    if (scene == MANSION && escondido) { px = mclx[mcl][0]; pz = mclx[mcl][1]; py = vy = 0; }
     switch (scene) {
     case CARCEL: carcel((pressed & PSP_CTRL_SQUARE) != 0); break;
     case PUERTAS: puertas((pressed & PSP_CTRL_SQUARE) != 0); break;
@@ -3511,8 +3700,10 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case ZOMBIES: zombies((b & PSP_CTRL_SQUARE) != 0, pressed); break;
     case VILLA: villa((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
     case HUEVO: huevo((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
+    case MANSION: mansion((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
+    case ESCAPE: escape_prision(); break;
     case LOBBY:
-        for (i = 0; i < 15; i++) {
+        for (i = 0; i < 17; i++) {
             const Block *k = &m_lobby[i+1];
             float d = dist2(px, pz, k->x, k->z);
             if (d < 4) say(nombres[i]);
@@ -3723,9 +3914,15 @@ static void draw(void)
     int i, n;
     const Block *map;
 
-    sceGuClearColor(scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : scene == PUERTAS ? RGB(10,5,5) : scene == VILLA ? cielo_villa() : scene == ZOMBIES ? RGB(70,60,85) : scene == BOSQUE ? (ciclo >= DIA ? RGB(8,10,30) : RGB(140,200,235)) : RGB(130,190,240));
+    sceGuClearColor(scene == MANSION ? RGB(6,6,10) : scene == ESCAPE ? RGB(70,40,60) : scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : scene == PUERTAS ? RGB(10,5,5) : scene == VILLA ? cielo_villa() : scene == ZOMBIES ? RGB(70,60,85) : scene == BOSQUE ? (ciclo >= DIA ? RGB(8,10,30) : RGB(140,200,235)) : RGB(130,190,240));
     sceGuClearDepth(0);
     sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+    sceGuDisable(GU_FOG);
+    if (scene == MANSION) {
+        int on = mluz && !(mbat < 20 && (timer/6)%7 == 0);
+        sceGuEnable(GU_FOG);
+        sceGuFog(camDist + (on ? 3.0f : 0.5f), camDist + (on ? 24.0f : 7.0f), RGB(6,6,10));
+    }
 
     if (scene == ESPADAS)
         for (i = 0; i < 17; i++)
@@ -3750,7 +3947,7 @@ static void draw(void)
         {
         static const unsigned int cpiso[4] = { RGB(70,60,90), RGB(60,90,90), RGB(100,60,50), RGB(50,70,110) };
         caja(map[i].x, map[i].y, map[i].z, map[i].w, map[i].h, map[i].d,
-             scene == FABRICA && i == 0 ? cpiso[(piso-1)%4] : map[i].color, 1);
+             scene == FABRICA && i == 0 ? cpiso[(piso-1)%4] : map[i].color, scene != MANSION);
     }
 
     if (scene == DESASTRE && desastre == 1)      /* escombros volando */
@@ -3980,6 +4177,83 @@ static void draw(void)
         if (hcarga[0]) HUEVO3D(px, py + 2.5f, pz, hcarga[0]);
 #undef HUEVO3D
     }
+    if (scene == MANSION) {
+        int k;
+        for (k = 0; k < 22; k++) box(-21 + 2*k, 0.005f, 0, 1.9f, 0.01f, 44, (k&1) ? RGB(66,45,32) : RGB(56,38,27));
+        box(-3,0.012f,-9, 2.5f,0.01f,1.2f, RGB(80,5,5)); box(10,0.012f,-14, 1.6f,0.01f,2.2f, RGB(80,5,5));
+        box(-15,0.012f,9, 2,0.01f,1.5f, RGB(80,5,5)); box(4,0.012f,12, 1.2f,0.01f,1.2f, RGB(80,5,5));
+        box(15,0.012f,4, 2.2f,0.01f,1.0f, RGB(80,5,5));
+        for (k = 0; k < 6; k++) {                                   /* cuadros */
+            static const float qc[6][3] = { {-8,21.85f,0}, {8,21.85f,0}, {-21.85f,-12,1}, {21.85f,12,1}, {-14,-21.85f,0}, {14,-21.85f,0} };
+            if (qc[k][2] == 0) box(qc[k][0], 1.8f, qc[k][1], 1.7f,1.2f,0.1f, RGB(110,80,40));
+            else box(qc[k][0], 1.8f, qc[k][1], 0.1f,1.2f,1.7f, RGB(110,80,40));
+        }
+        for (k = 0; k < 5; k++) {                                   /* velas */
+            static const float vc[5][2] = { {-3,-8}, {4,5}, {-10,5}, {14,-1}, {0,16} };
+            box(vc[k][0],0,vc[k][1], 0.2f,1.2f,0.2f, RGB(190,180,150));
+            box(vc[k][0],1.2f,vc[k][1], 0.14f,0.22f + 0.05f*sinf(timer*0.3f + k),0.14f, RGB(255,170,40));
+        }
+        for (k = 0; k < 8; k++) if (mfus_on[k])
+            { box(msx[k][0], 0.5f + 0.15f*sinf(timer*0.08f + k), msx[k][1], 0.5f,0.35f,0.35f, RGB(255,220,60));
+              box(msx[k][0], 0.85f + 0.15f*sinf(timer*0.08f + k), msx[k][1], 0.2f,0.1f,0.2f, RGB(255,255,200)); }
+        for (k = 0; k < 7; k++) if (mbat_on[k])
+            box(mbx[k][0], 0.4f, mbx[k][1], 0.35f,0.6f,0.35f, RGB(60,220,90));
+        for (k = 0; k < 4; k++) {
+            box(mclx[k][0],0,mclx[k][1], 1.6f,2.8f,1.8f, RGB(62,40,30));
+            box(mclx[k][0] + (mclx[k][0] > 0 ? -0.82f : 0.82f),0.3f,mclx[k][1], 0.05f,2.2f,0.1f, RGB(20,12,8));
+        }
+        box(0,0,21.9f, 3,3.4f,0.3f, mfus >= 4 ? RGB(60,200,90) : RGB(120,30,30));
+        for (k = 0; k < 18; k++)                                    /* polvo flotando */
+            box(px + sinf(k*12.9f + timer*0.004f*(1 + k%3))*7, 0.4f + (k*37%30)*0.1f + 0.2f*sinf(timer*0.02f + k),
+                pz + cosf(k*7.7f + timer*0.003f*(1 + k%2))*7, 0.05f,0.05f,0.05f, RGB(150,140,120));
+        {   /* La Sombra */
+            const Actor *a = &bot[0];
+            float fx = sinf(a->face), fz = cosf(a->face), rx = fz, rz = -fx, bob = 0.1f*sinf(timer*0.15f);
+            unsigned int ojos = a->hp ? RGB(255,30,30) : RGB(255,255,255);
+            box(a->x - 0.25f,0,a->z, 0.3f,1.3f,0.3f, RGB(8,8,10)); box(a->x + 0.25f,0,a->z, 0.3f,1.3f,0.3f, RGB(8,8,10));
+            box(a->x,1.3f + bob,a->z, 0.9f,1.4f,0.5f, RGB(6,6,9));
+            box(a->x - 0.7f,0.4f + bob,a->z, 0.2f,2.0f,0.2f, RGB(6,6,9)); box(a->x + 0.7f,0.4f + bob,a->z, 0.2f,2.0f,0.2f, RGB(6,6,9));
+            box(a->x,2.7f + bob,a->z, 0.6f,0.7f,0.6f, RGB(12,12,15));
+            box(a->x + fx*0.32f + rx*0.15f, 2.95f + bob, a->z + fz*0.32f + rz*0.15f, 0.12f,0.12f,0.12f, ojos);
+            box(a->x + fx*0.32f - rx*0.15f, 2.95f + bob, a->z + fz*0.32f - rz*0.15f, 0.12f,0.12f,0.12f, ojos);
+        }
+        if (bot[1].hp) {                                            /* La Estatua */
+            const Actor *a = &bot[1];
+            unsigned int c = RGB(150,150,158);
+            box(a->x - 0.25f,0,a->z, 0.35f,1.2f,0.4f, c); box(a->x + 0.25f,0,a->z, 0.35f,1.2f,0.4f, c);
+            box(a->x,1.2f,a->z, 1.0f,1.3f,0.5f, c);
+            box(a->x - 0.65f,1.4f,a->z, 0.25f,1.1f,0.3f, c); box(a->x + 0.65f,1.4f,a->z, 0.25f,1.1f,0.3f, c);
+            box(a->x,2.5f,a->z, 0.6f,0.6f,0.6f, RGB(170,170,176));
+            box(a->x - 0.2f,2.55f,a->z + sinf(a->face)*0.1f - 0.3f, 0.2f,0.45f,0.2f, c);
+            box(a->x + 0.2f,2.55f,a->z - 0.3f, 0.2f,0.45f,0.2f, c);
+        }
+    }
+    if (scene == ESCAPE) {
+        int k;
+        const Actor *a = &bot[0];
+        float fx = sinf(a->face), fz = cosf(a->face), rx = fz, rz = -fx;
+        float x = a->x, y = a->y + (a->hp ? fabsf(sinf(timer*0.25f))*0.15f : 0), z = a->z;
+        box(0, -4, 70, 70, 1, 190, RGB(200 + (int)(40*sinf(timer*0.05f)), 70, 10));
+        box(-12.25f, -4, 70, 0.5f, 16, 190, RGB(90,85,95)); box(12.25f, -4, 70, 0.5f, 16, 190, RGB(90,85,95));
+        box(0, 5, 141.4f, 4, 4, 0.5f, RGB(60,200,90));
+        for (k = 0; k < 5; k++) {
+            float hx = esc_haz(k);
+            box(hx, ehz[k][1], ehz[k][0], 2.2f,1.2f,1.4f, RGB(220,30,30));
+            box(hx, ehz[k][1] + 1.2f, ehz[k][0], 2.2f,0.1f,1.4f, RGB(250,220,40));
+        }
+        /* Bruno, el guardia */
+        box(x - 0.45f, y, z, 0.7f,1.6f,0.8f, RGB(25,40,110)); box(x + 0.45f, y, z, 0.7f,1.6f,0.8f, RGB(25,40,110));
+        box(x, y + 1.6f, z, 2.0f,2.0f,1.1f, RGB(40,70,170));
+        box(x, y + 1.6f, z, 2.1f,0.3f,1.2f, RGB(30,30,30)); box(x + fx*0.62f, y + 1.65f, z + fz*0.62f, 0.4f,0.2f,0.1f, RGB(250,210,60));
+        box(x - 1.25f, y + 1.7f, z, 0.55f,1.7f,0.6f, RGB(40,70,170)); box(x + 1.25f, y + 1.7f, z, 0.55f,1.7f,0.6f, RGB(40,70,170));
+        box(x + 1.25f, y + 1.1f, z, 0.25f,0.4f,0.12f, RGB(250,210,60));
+        box(x, y + 3.6f, z, 1.2f,1.1f,1.1f, RGB(235,190,150));
+        box(x, y + 4.6f, z, 1.4f,0.35f,1.3f, RGB(20,30,90));
+        box(x + fx*0.7f, y + 4.55f, z + fz*0.7f, 1.2f,0.12f,0.5f, RGB(10,15,50));
+        box(x + fx*0.57f + rx*0.28f, y + 4.0f, z + fz*0.57f + rz*0.28f, 0.18f,0.18f,0.12f, a->hp ? RGB(255,0,0) : RGB(0,0,0));
+        box(x + fx*0.57f - rx*0.28f, y + 4.0f, z + fz*0.57f - rz*0.28f, 0.18f,0.18f,0.12f, a->hp ? RGB(255,0,0) : RGB(0,0,0));
+        box(x + fx*0.58f, y + 3.75f, z + fz*0.58f, 0.7f,0.15f,0.1f, RGB(60,35,20));
+    }
     if (scene == PUERTAS) {
         unsigned int pared = (puerta/10)&1 ? RGB(60,90,80) : RGB(130,85,60);
         int luz = !(susto && (susto/8)%2);
@@ -4002,6 +4276,19 @@ static void draw(void)
             box(ojox,1.2f,ojoz, 1.4f,1.4f,1.4f, RGB(160,40,180));
             box(ojox,1.55f,ojoz-0.72f, 0.7f,0.7f,0.05f, RGB(255,255,255));
             box(ojox,1.75f,ojoz-0.76f, 0.3f,0.3f,0.05f, RGB(0,0,0));
+        }
+        if (chil == 2) {                                            /* El Chillon */
+            box(chx,0.9f,chz, 1.3f,1.5f,0.3f, RGB(235,230,220));
+            box(chx - 0.3f,1.9f,chz, 0.25f,0.3f,0.35f, RGB(0,0,0)); box(chx + 0.3f,1.9f,chz, 0.25f,0.3f,0.35f, RGB(0,0,0));
+            box(chx,1.2f,chz, 0.6f,0.45f,0.35f, RGB(180,0,0));
+        }
+        if (mimica) {                                               /* La Mimica */
+            box(0.8f,1.4f,6.88f, 0.3f,0.3f,0.2f, RGB(220,20,20));
+            if (mimica < 3) { box(-0.5f,2.2f,6.9f, 0.3f,0.3f,0.1f, RGB(255,0,0)); box(0.5f,2.2f,6.9f, 0.3f,0.3f,0.1f, RGB(255,0,0)); }
+        }
+        if (rond == 2) {                                            /* El Rondador */
+            box(rdx,0,rdz, 1.6f,3.4f,1.0f, RGB(20,0,25));
+            box(rdx - 0.35f,2.6f,rdz + 0.52f, 0.3f,0.3f,0.08f, RGB(255,0,0)); box(rdx + 0.35f,2.6f,rdz + 0.52f, 0.3f,0.3f,0.08f, RGB(255,0,0));
         }
     }
     if (scene == ABANDONADO) {
@@ -4047,7 +4334,7 @@ static void draw(void)
         kart(px, pz, face, colores[perfil.camisa], colores[perfil.pantalon]);
     }
     else if (scene == ABANDONADO && perso == 3) { }
-    else if (scene == PUERTAS && escondido) { }
+    else if ((scene == PUERTAS || scene == MANSION) && escondido) { }
     else if (scene == VILLA) {
         if (!enauto) {
             unsigned int c1 = rol == 1 ? RGB(30,60,160) : rol == 2 ? RGB(240,240,245) : rol == 3 ? RGB(60,160,70) : colores[perfil.camisa];
@@ -4110,7 +4397,7 @@ static void cartel(float x, float y, float z, const char *t)
     if (col >= 0 && col + n < 59 && fila > 3 && fila < 31) text(col, fila, RGB(255,255,255), t);
 }
 
-static const char *guia[15][4] = {
+static const char *guia[17][4] = {
   { "OBBY", "Salta de bloque en bloque con X.", "Llega al bloque dorado.", "Si caes, vuelves al inicio." },
   { "DESASTRES NATURALES", "Meteoros, huracan, inundacion", "o rayos. Cubrete o sube alto.", "Rondas de 30 s. START: salir." },
   { "GUERRA DE TORRES", "Eres AZUL: rompe las otras 3", "torres. SELECT cambia entre", "espada, bazuca y bombas." },
@@ -4120,12 +4407,14 @@ static const char *guia[15][4] = {
   { "ABANDONADOS", "", "", "" },
   { "CARRERAS", "X: acelerar  CUADRADO: frenar", "Stick o cruceta: girar.", "Gana 3 vueltas. Sigue el cubo." },
   { "LA CARCEL", "", "", "" },
-  { "PUERTAS: llega a la puerta 50", "CUADRADO: entrar/salir armario", "Si parpadean las luces, escondete.", "Al Miron no lo mires (gira)." },
+  { "PUERTAS: llega a la puerta 50", "CUADRADO: armario o golpear puerta", "No mires al Miron. Mira al Chillon.", "Rondador: corre. Picaporte rojo: pega" },
   { "99 NOCHES EN EL BOSQUE", "CUADRADO: talar y pegar. Lleva", "lena al fuego, come bayas y", "rescata a los 4 exploradores." },
   { "EDITOR DE NIVELES", "X: poner  O: borrar", "CUADRADO: tipo  SELECT: probar", "Cruceta: altura y nivel 1-3." },
   { "ZOMBIES: 10 oleadas", "CUADRADO: disparar (apunta solo)", "CIRCULO: recargar. Recoge botiquines.", "Salta a las cajas para huir." },
   { "VILLA ARROYO", "Elige trabajo en un edificio con", "CUADRADO y ve al rayo amarillo.", "TRIANGULO: subir al auto." },
-  { "ROBA EL HUEVO", "Lleva huevos del centro a tu base.", "Roba los de otros. CUADRADO: pegar.", "CIRCULO: cerrar base. Meta: 500." } };
+  { "ROBA EL HUEVO", "Lleva huevos del centro a tu base.", "Roba los de otros. CUADRADO: pegar.", "CIRCULO: cerrar base. Meta: 500." },
+  { "NOCHE EN LA MANSION", "Junta 4 fusibles. CIRCULO: linterna.", "CUADRADO: armario. La Sombra te caza.", "La Estatua se mueve si no la miras." },
+  { "ESCAPA DE LA PRISION", "Bruno el guardia te persigue.", "Salta la lava y las barras rojas.", "Llega a la puerta verde del final." } };
 
 /* dibujito de cada juego, 34x19 */
 static void miniatura(int j, int x, int y)
@@ -4193,7 +4482,17 @@ static void miniatura(int j, int x, int y)
         R(0,13,34,6, RGB(80,160,70)); R(2,10,10,4, RGB(40,110,220)); R(22,10,10,4, RGB(220,50,40));
         R(14,4,7,10, RGB(255,200,30)); R(15,2,5,3, RGB(255,200,30)); R(16,6,2,3, RGB(255,245,170));
         break;
-    case 15: /* lobby */
+    case 15: /* mansion */
+        R(0,0,34,19, RGB(12,8,18)); R(5,6,24,13, RGB(75,50,58)); R(3,4,28,3, RGB(35,25,30));
+        R(9,9,5,5, RGB(255,215,80)); R(20,9,5,5, RGB(255,215,80)); R(15,12,4,7, RGB(5,5,8));
+        R(11,10,1,2, RGB(255,255,255)); R(15,13,1,1, RGB(255,255,255)); R(18,13,1,1, RGB(255,255,255));
+        break;
+    case 16: /* escape prision */
+        R(0,0,34,19, RGB(70,40,60)); R(0,15,34,4, RGB(230,90,20));
+        R(1,11,9,3, RGB(150,150,165)); R(13,8,9,3, RGB(150,150,165)); R(24,5,9,3, RGB(150,150,165));
+        R(3,3,5,8, RGB(40,70,170)); R(4,1,3,3, RGB(235,190,150)); R(26,0,5,5, RGB(60,200,90));
+        break;
+    case 17: /* lobby */
         R(0,13,34,6, RGB(80,160,70)); R(5,7,8,6, RGB(210,180,140)); R(4,4,10,3, RGB(180,50,40));
         R(23,8,3,6, RGB(110,70,35)); R(20,3,9,7, RGB(40,130,45));
         break;
@@ -4208,6 +4507,7 @@ static void hud(void)
     char t[64];
     unsigned int blanco = RGB(255,255,255), negro = RGB(0,0,0);
     int i;
+    sceGuDisable(GU_FOG);
     if (scene < LOBBY) {
         rect(6, 3, 162, 29, blanco);
         dibujar_logo(12, 4, 150, 30);
@@ -4219,7 +4519,7 @@ static void hud(void)
             for (i = 0; i < 8; i++) {
                 int e = ini + i;
                 miniatura(e, 24, (7 + i*3)*8 - 5);
-                text(9, 7 + i*3, negro, e < 15 ? nombres[e] : e == 15 ? "Lobby 3D" : "Mi personaje (skin)");
+                text(9, 7 + i*3, negro, e < 17 ? nombres[e] : e == 17 ? "Lobby 3D" : "Mi personaje (skin)");
             }
             text(2, 32, negro, msg);
         } else if (scene == AVATAR) {
@@ -4307,7 +4607,7 @@ static void hud(void)
     }
     cartel(px, py + 3.4f, pz, perfil.nombre);
     if (scene == LOBBY)
-        for (i = 0; i < 15; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
+        for (i = 0; i < 17; i++) cartel(m_lobby[i+1].x, 5, m_lobby[i+1].z, nombres[i]);
     if (scene == TORRES) {
         static const char *eq[4] = { "Amarillo", "Rojo", "Verde", "Tu torre" };
         for (i = 0; i < 4; i++) {
@@ -4366,6 +4666,12 @@ static void hud(void)
             cartel(hbx[i], 3.6f, hbz[i], t);
         }
     }
+    if (scene == MANSION) {
+        for (i = 0; i < 8; i++) if (mfus_on[i] && dist2(px, pz, msx[i][0], msx[i][1]) < 6) cartel(msx[i][0], 1.8f, msx[i][1], "Fusible");
+        for (i = 0; i < 4; i++) if (dist2(px, pz, mclx[i][0], mclx[i][1]) < 5) cartel(mclx[i][0], 3.2f, mclx[i][1], "Armario");
+        if (mfus >= 4 && dist2(px, pz, 0, 21.9f) < 14) cartel(0, 4, 21.9f, "SALIDA");
+    }
+    if (scene == ESCAPE && pz > 100) cartel(0, 11, 141, "SALIDA");
     if (scene == PUERTAS) {
         snprintf(t, sizeof t, "%d", puerta); cartel(0, 3.9f, 7, t);
         cartel(armx, 3.2f, armz, "Armario");
@@ -4412,6 +4718,8 @@ static void hud(void)
         snprintf(t, sizeof t, "Monedas %d/%d  Huevo: %s  Cierre: %s", hmon[0], HMETA, nh[hcarga[0]], cie);
     }
     if (scene == PUERTAS) snprintf(t, sizeof t, "Puerta %d/50  Record %d", puerta, record_puertas);
+    if (scene == MANSION) snprintf(t, sizeof t, "Fusibles %d/4  Bateria %d%%  Linterna %s", mfus, mbat, mluz ? "ON" : "off");
+    if (scene == ESCAPE) snprintf(t, sizeof t, "Checkpoint %d/4  Atrapado %d  Bruno a %dm", eck, ecatch, (int)dist2(px, pz, bot[0].x, bot[0].z));
     if (scene == ZOMBIES) {
         if (rec_z) snprintf(t, sizeof t, "Vida %d  Recargando...  Oleada %d/10  Bajas %d", hp, oleada, bajas);
         else snprintf(t, sizeof t, "Vida %d  Balas %d/12  Oleada %d/10  Bajas %d", hp, municion, oleada, bajas);
@@ -4439,6 +4747,14 @@ static void hud(void)
         }
     if (scene == TORRES || scene == ESPADAS) text(1, 30, blanco, "SELECT: arma  CUADRADO: atacar");
     if (scene == ZOMBIES) text(1, 30, blanco, "CUADRADO: disparar  CIRCULO: recargar");
+    if (scene == MANSION) {
+        text(1, 30, blanco, "CIRCULO: linterna  CUADRADO: armario");
+        if (bot[0].hp) {                       /* borde rojo: te persiguen */
+            int pul = 3 + (timer/8)%3;
+            rect(0, 0, 480, pul, RGB(170,0,0)); rect(0, 272 - pul, 480, pul, RGB(170,0,0));
+            rect(0, 0, pul, 272, RGB(170,0,0)); rect(480 - pul, 0, pul, 272, RGB(170,0,0));
+        }
+    }
     if (scene == VILLA) text(1, 30, blanco, "TRIANGULO: auto  CUADRADO: edificio  X: acelerar");
     text(1, 32, blanco, "Cruceta/L/R: camara  TRIANGULO: zoom  START: menu");
 }
