@@ -64,13 +64,19 @@ static const int cdur[4] = { 900, 1500, 1500, 1200 };
 static const char *cnom[4] = { "Recuento", "Comida", "Patio", "Dormir" };
 /* roba el huevo */
 #define HMETA 500
-static const float hbx[4] = { 0, -21, 0, 21 }, hbz[4] = { -21, 0, 21, 0 };
-static const float hpx[4] = { -5, 5, -5, 5 }, hpz[4] = { -5, -5, 5, 5 };
+static const float hbx[4] = { 0, -38, 0, 38 }, hbz[4] = { -38, 0, 38, 0 };
+static const float hpx[4] = { -9, 9, -9, 9 }, hpz[4] = { -9, -9, 9, 9 };
 static const int hval[5] = { 0, 1, 3, 8, 20 };
 static int hslot[4][4], hmon[4], hcarga[4], hdue[4], hlock[4], hcd[4], hstun[4], hmodo[4], htarg[4], hpad[4], hpadt[4], htick;
 static int puerta = 1, record_puertas, cerrada, hay_llave, escondido, susto, ojo;
 static float armx, armz, llx, llz, corre_z, ojox, ojoz;       /* puertas */
 static int chil, chil_t, mimica, rond, rond_t;
+static int fp;                                    /* primera persona */
+static int en_fp(void)
+{
+    return fp && scene >= LOBBY && scene != EDITOR && scene != CARRERA && !(scene == VILLA && enauto);
+}
+
 static float chx, chz, rdx, rdz;
 /* mansion */
 static int mfus, mbat, mluz, mcaza, mcl, mfus_on[8], mbat_on[7];
@@ -1889,9 +1895,15 @@ static const char *nombres[17] = { "Obby", "Desastres naturales", "Guerra de tor
     "99 noches en el bosque",
     "Editor de niveles",
     "Zombies", "Villa Arroyo", "Roba el Huevo", "Noche en la Mansion", "Escapa de la prision" };
-static const Block m_huevo[] = { {0,-1,0, 66,1,66, RGB(95,165,85)},
-    {0,0,33, 66,3,1, RGB(120,120,130)}, {0,0,-33, 66,3,1, RGB(120,120,130)},
-    {33,0,0, 1,3,66, RGB(120,120,130)}, {-33,0,0, 1,3,66, RGB(120,120,130)} };
+static const Block m_huevo[] = { {0,-1,0, 116,1,116, RGB(95,165,85)},
+    {0,0,58, 116,3,1, RGB(120,120,130)}, {0,0,-58, 116,3,1, RGB(120,120,130)},
+    {58,0,0, 1,3,116, RGB(120,120,130)}, {-58,0,0, 1,3,116, RGB(120,120,130)},
+    {-22,0,-22, 4,2.5f,4, RGB(125,125,130)}, {22,0,22, 4,2.5f,4, RGB(125,125,130)},
+    {-22,0,22, 4,2.5f,4, RGB(125,125,130)}, {22,0,-22, 4,2.5f,4, RGB(125,125,130)},
+    {-24,0,-10, 3,1.5f,3, RGB(110,110,118)}, {24,0,10, 3,1.5f,3, RGB(110,110,118)},
+    {-10,0,24, 3,1.5f,3, RGB(110,110,118)}, {10,0,-24, 3,1.5f,3, RGB(110,110,118)},
+    {-46,0,-30, 3,3,3, RGB(60,120,60)}, {46,0,30, 3,3,3, RGB(60,120,60)},
+    {-30,0,46, 3,3,3, RGB(60,120,60)}, {30,0,-46, 3,3,3, RGB(60,120,60)} };
 #define PAP RGB(78,52,58)
 #define MAD RGB(95,60,35)
 static const Block m_mansion[] = { {0,-1,0, 46,1,46, RGB(40,28,22)},
@@ -2209,7 +2221,7 @@ static void go(int s)
         for (k = 0; k < 4; k++) hpad[k] = hrareza();
         for (b = 0; b < 4; b++) hslot[b][0] = 1;
         for (b = 1; b < 4; b++) { bot[b-1].x = hbx[b]*0.7f; bot[b-1].z = hbz[b]*0.7f; bot[b-1].hp = 1; bot[b-1].cool = 60*b; }
-        px = 0; pz = -17; face = camYaw = 0; camDist = 11; camPitch = 0.6f;
+        px = 0; pz = -34; face = camYaw = 0; camDist = 11; camPitch = 0.6f;
         say("Lleva huevos a tu base y roba los ajenos");
     }
     if (s == MANSION) {
@@ -2919,7 +2931,7 @@ static void huevo(int golpe, unsigned int pressed)
             float cx = c == 0 ? px : bot[c-1].x, cz = c == 0 ? pz : bot[c-1].z;
             if (c == b || !hcarga[c] || hdue[c] != b) continue;
             if (dist2(a->x, a->z, cx, cz) < 10) {
-                andar(a, cx, cz, 0.082f);
+                andar(a, cx, cz, 0.11f);
                 if (dist2(a->x, a->z, cx, cz) < 1.3f && !hstun[c]) {
                     hsoltar(c); hstun[c] = 120; snd(S_BOOM);
                     if (c == 0) say("Te quitaron el huevo!");
@@ -2931,7 +2943,7 @@ static void huevo(int golpe, unsigned int pressed)
             k = hvacio(b);
             if (k < 0) { hsoltar(b); goto siguiente; }
             hslotpos(b, k, &sx, &sz);
-            andar(a, sx, sz, 0.075f);
+            andar(a, sx, sz, 0.1f);
             if (dist2(a->x, a->z, sx, sz) < 1.2f) { hslot[b][k] = hcarga[b]; hcarga[b] = 0; hmodo[b] = 0; a->cool = 40; }
             goto siguiente;
         }
@@ -2944,7 +2956,7 @@ static void huevo(int golpe, unsigned int pressed)
         if (hmodo[b] == 1) {
             k = htarg[b];
             if (!hpad[k]) { hmodo[b] = 0; a->cool = 30; goto siguiente; }
-            andar(a, hpx[k], hpz[k], 0.075f);
+            andar(a, hpx[k], hpz[k], 0.1f);
             if (dist2(a->x, a->z, hpx[k], hpz[k]) < 1.5f) { hcarga[b] = hpad[k]; hdue[b] = -1; hpad[k] = 0; hpadt[k] = 480; hmodo[b] = 0; }
         } else if (hmodo[b] == 2) {
             int t = htarg[b];
@@ -2956,7 +2968,7 @@ static void huevo(int golpe, unsigned int pressed)
                 }
             if (mejor < 0) { hmodo[b] = 0; a->cool = 90; goto siguiente; }
             hslotpos(t, mejor, &sx, &sz);
-            andar(a, sx, sz, 0.075f);
+            andar(a, sx, sz, 0.1f);
             if (bd < 1.4f) { hcarga[b] = hslot[t][mejor]; hdue[b] = t; hslot[t][mejor] = 0; hmodo[b] = 0; if (t == 0) { say("Te estan robando un huevo!"); snd(S_OOF); } }
         }
         siguiente: ;
@@ -3626,6 +3638,10 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (b & (PSP_CTRL_RTRIGGER | PSP_CTRL_RIGHT)) camYaw -= 0.05f;
     if ((b & PSP_CTRL_UP) && camPitch < 1.3f) camPitch += 0.03f;
     if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f) camPitch -= 0.03f;
+    if ((pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && (b & PSP_CTRL_LTRIGGER) && (b & PSP_CTRL_RTRIGGER)
+        && scene != EDITOR && scene != CARRERA) {
+        fp ^= 1; camYaw = face; snd(S_CLICK); say(fp ? "Primera persona (L+R: salir)" : "Tercera persona");
+    }
     if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO && scene != VILLA) camDist = camDist >= 17 ? 5 : camDist + 4;
 
     if (swing) swing--;
@@ -3653,10 +3669,12 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         if (scene == FABRICA && turbo) vel += 0.05f;
         if (scene == ABANDONADO && sprint) vel = 0.2f;
         if (scene == ABANDONADO && perso == 3) vel = 0.155f;
+        if (scene == ESPADAS || scene == VILLA || scene == HUEVO) vel = 0.17f;
         if (scene == HUEVO && hcarga[0]) vel *= 0.8f;
         px += dx * vel; pz += dz * vel;
         face = atan2f(dx, dz);
     }
+    if (en_fp()) face = camYaw;
     if ((pressed & PSP_CTRL_CROSS) && ground && scene != ABANDONADO) { vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f; snd(S_SALTO); }
     vy -= 0.012f;
     oldY = py;
@@ -3735,6 +3753,20 @@ static void rect(int x, int y, int w, int h, unsigned int c)
     sceGuEnable(GU_TEXTURE_2D);
 }
 
+static void camara_fp(float x, float y, float z, float yaw, float pitch)
+{
+    float lu = pitch - 0.5f;
+    ScePspFVector3 eye = { x, y + 1.7f, z };
+    ScePspFVector3 at = { x + sinf(yaw)*cosf(lu), y + 1.7f + sinf(lu), z + cosf(yaw)*cosf(lu) }, up = { 0, 1, 0 };
+    sceGumMatrixMode(GU_PROJECTION);
+    sceGumLoadIdentity();
+    sceGumPerspective(70.0f, 16.0f/9.0f, 0.3f, 200.0f);
+    sceGumMatrixMode(GU_VIEW);
+    sceGumLoadIdentity();
+    sceGumLookAt(&eye, &at, &up);
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+}
 static void camara(float x, float y, float z, float yaw, float pitch, float d)
 {
     ScePspFVector3 eye = { x - sinf(yaw)*cosf(pitch)*d, y + sinf(pitch)*d + 1.5f,
@@ -3921,7 +3953,7 @@ static void draw(void)
     if (scene == MANSION) {
         int on = mluz && !(mbat < 20 && (timer/6)%7 == 0);
         sceGuEnable(GU_FOG);
-        sceGuFog(camDist + (on ? 3.0f : 0.5f), camDist + (on ? 24.0f : 7.0f), RGB(6,6,10));
+        sceGuFog((en_fp() ? 0 : camDist) + (on ? 3.0f : 0.5f), (en_fp() ? 0 : camDist) + (on ? 24.0f : 7.0f), RGB(6,6,10));
     }
 
     if (scene == ESPADAS)
@@ -3940,6 +3972,7 @@ static void draw(void)
     }
 
     if (scene == EDITOR && !probando) camara(cx_*2, cy_, cz_*2, camYaw, camPitch, camDist);
+    else if (en_fp()) camara_fp(px, py, pz, camYaw, camPitch);
     else camara(px, py, pz, camYaw, camPitch, camDist);
     map = mapa(&n);
     if (scene == LOBBY) mundo_infinito();
@@ -4333,6 +4366,7 @@ static void draw(void)
         for (i = 0; i < 3; i++) kart(bot[i].x, bot[i].z, bot[i].face, colores[i+1], colores[(i+2)%8]);
         kart(px, pz, face, colores[perfil.camisa], colores[perfil.pantalon]);
     }
+    else if (en_fp()) { }
     else if (scene == ABANDONADO && perso == 3) { }
     else if ((scene == PUERTAS || scene == MANSION) && escondido) { }
     else if (scene == VILLA) {
@@ -4756,7 +4790,7 @@ static void hud(void)
         }
     }
     if (scene == VILLA) text(1, 30, blanco, "TRIANGULO: auto  CUADRADO: edificio  X: acelerar");
-    text(1, 32, blanco, "Cruceta/L/R: camara  TRIANGULO: zoom  START: menu");
+    text(1, 32, blanco, "Cruce/L/R: camara  TRI: zoom  L+R: 1ra pers  START: menu");
 }
 
 static int exit_cb(int a, int b, void *c) { sceKernelExitGame(); return 0; }
