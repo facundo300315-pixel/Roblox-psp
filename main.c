@@ -135,9 +135,11 @@ static int veneno[10];
 static const char *narma_e[5] = { "Clasica", "Fuego", "Hielo", "Gigante", "Veneno" };
 static const int e_dano[5] = { 1, 2, 1, 2, 1 }, e_espera[5] = { 20, 38, 10, 42, 24 };
 static const float e_alcance[5] = { 2.3f, 2.3f, 2.0f, 3.5f, 2.3f };
-static const char *ntoon[4] = { "Globito", "Tacita", "Botoncito", "Florin" };
-static const char *ptoon[4] = { "Salta mas alto", "Corre mas rapido",
-    "Tiene 5 corazones", "Repara mas rapido" };
+static const char *ntoon[8] = { "Globito", "Tacita", "Botoncito", "Florin", "Nubecita", "Dadito", "Cohetito", "Escudito" };
+static const char *ptoon[8] = { "Salta mas alto", "Corre mas rapido", "Tiene 5 corazones", "Repara mas rapido",
+    "Planea al caer", "4 corazones, repara bien", "Muy veloz, 2 corazones", "7 corazones, algo lento" };
+static const int toon_hp_[8] = { 3, 3, 5, 3, 3, 4, 2, 7 };
+static const float toon_vel_[8] = { 0.13f, 0.17f, 0.13f, 0.13f, 0.13f, 0.13f, 0.21f, 0.11f };
 static const char *narma[3] = { "Espada", "Bazuca", "Bombas" };
 
 static const short oof_pcm[13271] = {
@@ -1867,7 +1869,8 @@ static void yo(float x, float y, float z, float a, int sword)
 static void dibujar_toon(float x, float y, float z, float a, int t)
 {
     ScePspFVector3 pos = {x, y, z};
-    static const unsigned int c[4] = { RGB(235,60,90), RGB(240,240,235), RGB(60,110,220), RGB(250,200,50) };
+    static const unsigned int c[8] = { RGB(235,60,90), RGB(240,240,235), RGB(60,110,220), RGB(250,200,50),
+                                       RGB(150,200,250), RGB(200,40,40), RGB(250,140,40), RGB(90,100,120) };
     int k;
     sceGumMatrixMode(GU_MODEL);
     sceGumLoadIdentity();
@@ -1891,13 +1894,29 @@ static void dibujar_toon(float x, float y, float z, float a, int t)
         box(0,1.2f,0, 1.4f,1.4f,0.6f, c[2]);
         for (k = 0; k < 4; k++)
             box((k&1) ? 0.25f : -0.25f, (k&2) ? 2.25f : 2.0f, 0.31f, 0.13f,0.13f,0.02f, RGB(20,30,80));
-    } else {               /* flor */
+    } else if (t == 3) {   /* flor */
         for (k = 0; k < 8; k++)
             box(sinf(k*0.785f)*0.75f, 1.6f + cosf(k*0.785f)*0.75f, -0.05f, 0.55f,0.55f,0.2f, c[3]);
         box(0,1.35f,0, 1.0f,1.0f,0.45f, RGB(250,235,200));
+    } else if (t == 4) {   /* nube */
+        box(0,1.2f,0, 1.3f,1.0f,0.8f, RGB(240,246,255));
+        box(-0.6f,1.9f,0, 0.7f,0.6f,0.7f, RGB(240,246,255)); box(0.5f,2.0f,0, 0.8f,0.7f,0.7f, RGB(240,246,255));
+        box(0,2.1f,0, 0.7f,0.5f,0.7f, RGB(240,246,255));
+    } else if (t == 5) {   /* dado */
+        box(0,1.2f,0, 1.2f,1.2f,1.0f, RGB(250,250,250));
+        box(-0.35f,2.41f,-0.3f, 0.2f,0.02f,0.2f, RGB(0,0,0)); box(0.35f,2.41f,-0.3f, 0.2f,0.02f,0.2f, RGB(0,0,0));
+        box(0,2.41f,0, 0.2f,0.02f,0.2f, RGB(0,0,0));
+        box(-0.35f,2.41f,0.3f, 0.2f,0.02f,0.2f, RGB(0,0,0)); box(0.35f,2.41f,0.3f, 0.2f,0.02f,0.2f, RGB(0,0,0));
+    } else if (t == 6) {   /* cohete */
+        box(0,1.2f,0, 0.9f,1.3f,0.9f, RGB(230,230,240));
+        box(0,2.5f,0, 0.5f,0.5f,0.5f, RGB(230,60,60));
+        box(-0.65f,1.1f,0, 0.3f,0.6f,0.5f, RGB(230,60,60)); box(0.65f,1.1f,0, 0.3f,0.6f,0.5f, RGB(230,60,60));
+    } else {               /* escudo */
+        box(0,1.1f,0, 1.5f,1.5f,0.4f, RGB(120,130,150));
+        box(0,1.0f,0.25f, 0.5f,0.35f,0.15f, RGB(250,200,50));
     }
     {   /* ojos y sonrisa */
-        float fz = t == 0 ? 0.46f : t == 1 ? 0.51f : t == 2 ? 0.31f : 0.24f;
+        float fz = t == 0 ? 0.46f : t == 1 ? 0.51f : t == 2 ? 0.31f : t == 4 ? 0.42f : t == 5 ? 0.51f : t == 6 ? 0.46f : 0.24f;
         box(-0.22f,1.7f,fz, 0.18f,0.35f,0.02f, RGB(0,0,0));
         box( 0.22f,1.7f,fz, 0.18f,0.35f,0.02f, RGB(0,0,0));
         box(0,1.45f,fz, 0.45f,0.09f,0.02f, RGB(0,0,0));
@@ -2353,7 +2372,7 @@ static void go(int s)
     memset(veneno, 0, sizeof veneno);
     if (s == ESPADAS) { say("Consigue 10 KOs. CUADRADO: atacar"); pz = -3; hp = 100;
         for (i = 0; i < NESP; i++) { bot[i].hp = 4; bot[i].x = cuna_go[i][0]; bot[i].z = cuna_go[i][1]; } }
-    if (s == FABRICA) { say("Acercate a las 4 maquinas para repararlas"); hp = toon == 2 ? 5 : 3;
+    if (s == FABRICA) { say("Acercate a las 4 maquinas para repararlas"); hp = toon_hp_[toon];
         for (i = 0; i < 4; i++) maq[i] = 0;
         piso = 1; nuevo_piso(); }
 }
@@ -2682,7 +2701,7 @@ static void espadas(int golpe)
 
 static void fabrica(void)
 {
-    int maximo = toon == 2 ? 5 : 3;
+    int maximo = toon_hp_[toon];
     int i, listas = 0;
     timer++;
     if (inv) inv--;
@@ -2691,7 +2710,7 @@ static void fabrica(void)
     for (i = 0; i < nmaq; i++) {
         float d = dist2(px, pz, pmaq[i][0], pmaq[i][1]);
         if (maq[i] < 1 && d < 3) {
-            maq[i] += toon == 3 ? 1.0f/150 : 1.0f/240;
+            maq[i] += toon == 3 ? 1.0f/150 : toon == 5 ? 1.0f/190 : 1.0f/240;
             if (maq[i] >= 1) snd(S_DING);
             else if (timer % 30 == 0) snd(S_CLICK);
         }
@@ -3885,10 +3904,10 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (pressed & PSP_CTRL_START) { if (scene == EDITOR) guardar_nivel(); go(MENU); say("Elige un juego"); return; }
     if (ayuda) {
         if (scene == FABRICA) {      /* elegir toon */
-            if (pressed & PSP_CTRL_LEFT) toon = (toon + 3) % 4;
-            if (pressed & PSP_CTRL_RIGHT) toon = (toon + 1) % 4;
+            if (pressed & PSP_CTRL_LEFT) toon = (toon + 7) % 8;
+            if (pressed & PSP_CTRL_RIGHT) toon = (toon + 1) % 8;
             face += 0.02f;
-            hp = toon == 2 ? 5 : 3;
+            hp = toon_hp_[toon];
         }
         if (scene == DESASTRE) {
             int antes = sel_des*4 + sel_map;
@@ -3944,7 +3963,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (f != 0 || r != 0) {
         float dx = sinf(camYaw)*f - cosf(camYaw)*r;
         float dz = cosf(camYaw)*f + sinf(camYaw)*r;
-        float vel = (scene == FABRICA && toon == 1) ? 0.17f : 0.13f;
+        float vel = scene == FABRICA ? toon_vel_[toon] : 0.13f;
         if (scene == FABRICA && turbo) vel += 0.05f;
         if (scene == ABANDONADO && sprint) vel = 0.2f;
         if (scene == ABANDONADO && perso == 3) vel = 0.155f;
@@ -3958,8 +3977,8 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         face = atan2f(dx, dz);
     }
     if (en_fp()) face = camYaw;
-    if ((pressed & PSP_CTRL_CROSS) && ground && scene != ABANDONADO) { vy = (scene == FABRICA && toon == 0) ? 0.36f : 0.28f; snd(S_SALTO); }
-    vy -= 0.012f;
+    if ((pressed & PSP_CTRL_CROSS) && ground && scene != ABANDONADO) { vy = (scene == FABRICA && toon == 0) ? 0.36f : (scene == FABRICA && toon == 4) ? 0.3f : 0.28f; snd(S_SALTO); }
+    vy -= (scene == FABRICA && toon == 4 && vy < 0) ? 0.005f : 0.012f;
     oldY = py;
     py += vy;
 
