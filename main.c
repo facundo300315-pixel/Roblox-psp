@@ -17,6 +17,7 @@ PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
 #define RGB(r,g,b) (0xff000000u | ((b)<<16) | ((g)<<8) | (r))
 
 static unsigned int __attribute__((aligned(16))) list[262144];
+static int vbytes;
 typedef struct { unsigned int color; float x, y, z; } Vertex;
 typedef struct { float x, y, z, w, h, d; unsigned int color; } Block; /* x,z centro; y base */
 
@@ -1105,11 +1106,14 @@ static void caja(float x, float y, float z, float w, float h, float d, unsigned 
     for (f = 0; f < 6; f++) {
         const signed char *q = cara[f];
         float lu = q[3]*w + q[4]*h + q[5]*d, lv = q[6]*w + q[7]*h + q[8]*d;
-        int nu = (int)ceilf(lu/4), nv = (int)ceilf(lv/4), s = luz[f], n = 0;
+        int cs = (scene == TIENDA && !studs) ? 8 : 4;
+        int nu = (int)ceilf(lu/cs), nv = (int)ceilf(lv/cs), s = luz[f], n = 0;
         unsigned int col = RGB((c&255)*s/255, ((c>>8)&255)*s/255, ((c>>16)&255)*s/255);
         TVertex *v;
         if (nu < 1) nu = 1;
         if (nv < 1) nv = 1;
+        if (vbytes + nu*nv*6*(int)sizeof(TVertex) > 800000) continue;   /* no desbordar la lista de dibujo */
+        vbytes += nu*nv*6*(int)sizeof(TVertex);
         v = (TVertex*)sceGuGetMemory(nu*nv*6*sizeof(TVertex));
         for (a = 0; a < nu; a++)
             for (b = 0; b < nv; b++)
@@ -2324,7 +2328,7 @@ static void tienda_mapa(void)
 {
     int ci = (int)floorf((px + 15)/30), cj = (int)floorf((pz + 15)/30), i, j, k, n = 0;
     tci = ci; tcj = cj;
-    n = tadd(n, ci*30.0f, -1, cj*30.0f, 220, 1, 220, RGB(205,195,175));
+    n = tadd(n, ci*30.0f, -1, cj*30.0f, 180, 1, 180, RGB(205,195,175));
     for (i = ci - 2; i <= ci + 2; i++) for (j = cj - 2; j <= cj + 2; j++) n = tcelda(i, j, n);
     for (k = 0; k < nplc; k++) n = tobj(n, tplx[k], tply[k], tplz[k], tplt[k], tpyw[k], tppi[k], tpro[k]);
     ntbloq = n;
@@ -4518,6 +4522,7 @@ static void tdibuja(int tp, float x, float y, float z, int yw, int pi, int ro)
 
 static void draw(void)
 {
+    vbytes = 0;
     int i, n;
     const Block *map;
 
@@ -4537,7 +4542,7 @@ static void draw(void)
     if (scene == TIENDA) {
         sceGuEnable(GU_FOG);
         if (tfase) sceGuFog((en_fp() ? 0 : camDist) + 6.0f, (en_fp() ? 0 : camDist) + 28.0f, RGB(10,12,25));
-        else sceGuFog((en_fp() ? 0 : camDist) + 25.0f, (en_fp() ? 0 : camDist) + 75.0f, RGB(215,215,225));
+        else sceGuFog((en_fp() ? 0 : camDist) + 20.0f, (en_fp() ? 0 : camDist) + 60.0f, RGB(215,215,225));
     }
     if (scene == COLINAS) {
         sceGuEnable(GU_FOG);
@@ -4566,6 +4571,7 @@ static void draw(void)
     if (scene == LOBBY) mundo_infinito();
     for (i = scene == LOBBY ? 1 : 0; i < n; i++)
         {
+        if (scene == TIENDA && i > 0 && (fabsf(map[i].x - px) > (tfase ? 40 : 66) || fabsf(map[i].z - pz) > (tfase ? 40 : 66))) continue;
         static const unsigned int cpiso[4] = { RGB(70,60,90), RGB(60,90,90), RGB(100,60,50), RGB(50,70,110) };
         caja(map[i].x, map[i].y, map[i].z, map[i].w, map[i].h, map[i].d,
              scene == FABRICA && i == 0 ? cpiso[(piso-1)%4] : map[i].color, scene != MANSION && scene != TIENDA);
