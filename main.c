@@ -90,20 +90,26 @@ static const float mruta[][2] = { {0,0},{1.5f,-7},{1.5f,-14},{-8,-13.5f},{-15,-1
 #define NRUTA ((int)(sizeof mruta / sizeof mruta[0]))
 /* escapa de la prision */
 static int eck, ecatch;
-/* tienda sin fin */
+/* tienda sin fin (infinita) */
 #define TDIA (45*60)
 #define TNOCHE (40*60)
-static int tnoche, tfase, ttick, tcl, tcaza, tcomida[14];
-static float thung, tstam, ttx[6], ttz[6], tlx[6], tlz[6];
-static const float tcom[14][2] = { {-30,-30},{-30,30},{-18,-25},{-18,25},{0,-35},{0,35},{18,-25},{18,25},{30,-30},{30,30},{43,-20},{-43,20},{0,-8},{0,8} };
-static float tcaj[40][2];
-static int ncaj, tmano, tcar[16], ttoy[3];
-static const float tcart[16][2] = { {-30,-20},{-30,20},{-18,-34},{-18,34},{18,-34},{18,34},{30,-20},{30,20},
-                                    {0,-22},{0,22},{43,-30},{43,30},{-43,-30},{-43,30},{-8,10},{8,-10} };
-static const float tref[6][2] = { {-18,0},{18,0},{0,-30},{0,30},{-43,-8},{43,8} };
-static const float tpost[8][2] = { {-18,-30},{18,30},{0,-35},{0,35},{-30,25},{30,-25},{-43,0},{43,0} };
+static int tnoche, tfase, ttick, tci, tcj, nplc, tplt[120], tpyw[120], tppi[120], tpro[120], ngone, ncons, tgone[320][3], tcons[320][3], twh, tfollow, tcar, tcyw, tcpi, tcro, tcax, tfon, tfty, tfyw, tfpi, tfro, tfn;
+static float thung, tsed, tstam, ttx[6], ttz[6], tlx[6], tlz[6], tplx[120], tply[120], tplz[120], thx, thz, ftx, ftz, tcy, tfx, tfy, tfz, tfvx, tfvy, tfvz;
+static const float tmw[8] = { 2, 2.4f, 3.2f, 1.4f, 3, 1.4f, 1.8f, 1.6f }, tmh[8] = { 2, 1.1f, 1.3f, 2.6f, 0.9f, 1.4f, 1.8f, 1.6f }, tmd[8] = { 2, 1.6f, 1.4f, 3, 2, 1.4f, 1.8f, 1.2f };
+static const unsigned int tmc[8] = { RGB(175,130,80), RGB(140,95,55), RGB(60,110,170), RGB(150,100,60), RGB(200,70,70), RGB(25,25,25), RGB(250,220,40), RGB(225,60,70) };
+static const char *tmn[8] = { "Caja", "Mesa", "Sofa", "Librero", "Cama", "Cubo de colores", "Piramix", "Peluche" };
+static const char *tdias[7] = { "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo" };
+static const unsigned int tcols[4] = { RGB(40,90,190), RGB(190,80,60), RGB(60,150,90), RGB(150,90,190) };
 /* almacen arcoiris */
-static int rcub, rlleva, rcon[8], rcorre, rdir = 1;
+static int rcub, rlleva, rcon[10], rcorre, rdir = 1;
+static int rstage, rfd, rfoc, rcaja, rltipo, rfood[10], rbulb[8], rlit[4];
+static const float rcs[10][2] = { {-28,-29},{-2,-31},{29,-24},{-30,5},{30,3},{-24,27},{8,30},{30,29},{-20,-14},{25,-16} };
+static const float rfs[10][2] = { {-33,-20},{-8,-25},{22,-30},{-24,-3},{24,8},{-30,20},{0,24},{26,22},{10,-14},{-6,8} };
+static const float rbs[8][2] = { {-18,-30},{6,-26},{32,-12},{-34,-4},{34,8},{-14,30},{14,22},{34,18} };
+static const float rsock[4][2] = { {-33,-33},{31,-33},{-33,33},{31,33} };
+static const float rcl[6][2] = { {-32,-7.2f},{32,8.8f},{-9.6f,-32.8f},{9.6f,32.8f},{-34,16},{34,-18} };
+static const float rruta[][2] = { {0.0f,0.0f}, {2.4f,-11.2f}, {2.4f,-22.4f}, {-12.8f,-21.6f}, {-24.0f,-22.4f}, {-12.8f,-21.6f}, {2.4f,-22.4f}, {14.4f,-26.4f}, {25.6f,-19.2f}, {14.4f,-26.4f}, {2.4f,-22.4f}, {2.4f,-11.2f}, {0.0f,0.0f}, {-10.4f,9.6f}, {-10.4f,14.4f}, {-6.4f,21.6f}, {6.4f,24.0f}, {19.2f,18.4f}, {27.2f,24.0f}, {19.2f,18.4f}, {6.4f,24.0f}, {-6.4f,21.6f}, {-19.2f,25.6f}, {-6.4f,21.6f}, {-10.4f,14.4f}, {-10.4f,8.0f} };
+#define NRR ((int)(sizeof rruta / sizeof rruta[0]))
 static float rstam, rtx, rtz, rlx, rlz;
 static const unsigned int rcol[8] = { RGB(235,50,50), RGB(250,140,30), RGB(250,220,40), RGB(60,190,70),
                                       RGB(50,170,240), RGB(130,70,220), RGB(240,90,190), RGB(255,255,255) };
@@ -1970,35 +1976,35 @@ static const Block m_colinas[] = { {0,-1,0, 92,1,92, RGB(90,175,80)},
     {25,0,20, 12,0.8f,12, RGB(100,185,90)}, {25,0.8f,20, 6,0.8f,6, RGB(110,195,100)},
     {-28,0,26, 10,0.8f,10, RGB(100,185,90)}, {-28,0.8f,26, 5,0.8f,5, RGB(110,195,100)},
     {-15,0,-15, 1.2f,5,1.2f, RGB(100,65,35)}, {14,0,-18, 1.2f,5,1.2f, RGB(100,65,35)}, {-22,0,5, 1.2f,5,1.2f, RGB(100,65,35)}, {20,0,8, 1.2f,5,1.2f, RGB(100,65,35)}, {-8,0,20, 1.2f,5,1.2f, RGB(100,65,35)}, {12,0,26, 1.2f,5,1.2f, RGB(100,65,35)}, {-30,0,-8, 1.2f,5,1.2f, RGB(100,65,35)}, {28,0,-10, 1.2f,5,1.2f, RGB(100,65,35)}, {-18,0,30, 1.2f,5,1.2f, RGB(100,65,35)}, {34,0,28, 1.2f,5,1.2f, RGB(100,65,35)}, {-36,0,22, 1.2f,5,1.2f, RGB(100,65,35)}, {6,0,-30, 1.2f,5,1.2f, RGB(100,65,35)}, {-25,0,-28, 1.2f,5,1.2f, RGB(100,65,35)}, {24,0,-34, 1.2f,5,1.2f, RGB(100,65,35)} };
-static const Block m_arco[] = { {0,-1,0, 46,1,46, RGB(235,235,242)},
-    {0,0,22.5f, 46,4,1, RGB(90,170,230)}, {0,0,-22.5f, 46,4,1, RGB(240,110,110)}, {22.5f,0,0, 1,4,46, RGB(240,110,110)}, {-22.5f,0,0, 1,4,46, RGB(110,210,120)},
-    {-18,0,-6, 8,4,0.6f, RGB(110,210,120)}, {-5.5f,0,-6, 11,4,0.6f, RGB(245,200,70)}, {7.5f,0,-6, 9,4,0.6f, RGB(245,200,70)}, {18.5f,0,-6, 7,4,0.6f, RGB(190,130,230)},
-    {-12.5f,0,7, 9,4,0.6f, RGB(190,130,230)}, {1.5f,0,7, 13,4,0.6f, RGB(245,150,70)}, {16.5f,0,7, 11,4,0.6f, RGB(245,150,70)}, {-21,0,7, 2,4,0.6f, RGB(90,170,230)},
-    {-8,0,-18.5f, 0.6f,4,7, RGB(90,170,230)}, {-8,0,-9, 0.6f,4,6, RGB(240,110,110)}, {9,0,-20, 0.6f,4,4, RGB(240,110,110)}, {9,0,-10.5f, 0.6f,4,9, RGB(110,210,120)},
-    {-4,0,9.5f, 0.6f,4,5, RGB(110,210,120)}, {-4,0,18.5f, 0.6f,4,7, RGB(245,200,70)}, {12,0,8.5f, 0.6f,4,3, RGB(245,200,70)}, {12,0,17.5f, 0.6f,4,9, RGB(190,130,230)},
-    {-14,0,-10, 3,1,1.6f, RGB(250,215,80)}, {3,0,-12, 2,1.2f,2, RGB(250,215,80)}, {16,0,-18, 3,1,1.5f, RGB(250,215,80)},
-    {-14,0,14, 2.5f,1,1.5f, RGB(250,215,80)}, {8,0,2, 2,1,3, RGB(250,215,80)}, {-12,0,0, 1.5f,1,3, RGB(250,215,80)} };
-static const Block m_tienda[] = { {0,-1,0, 104,1,104, RGB(205,195,175)},
-    {0,0,52.5f, 106,4,1, RGB(225,225,215)}, {0,0,-52.5f, 106,4,1, RGB(225,225,215)},
-    {52.5f,0,0, 1,4,106, RGB(225,225,215)}, {-52.5f,0,0, 1,4,106, RGB(225,225,215)},
-    {-36,0,-28, 2.2f,3,24, RGB(40,90,190)},
-    {-36,0,28, 2.2f,3,24, RGB(40,90,190)},
-    {-24,0,-28, 2.2f,3,24, RGB(40,90,190)},
-    {-24,0,28, 2.2f,3,24, RGB(40,90,190)},
-    {-12,0,-28, 2.2f,3,24, RGB(40,90,190)},
-    {-12,0,28, 2.2f,3,24, RGB(40,90,190)},
-    {12,0,-28, 2.2f,3,24, RGB(40,90,190)},
-    {12,0,28, 2.2f,3,24, RGB(40,90,190)},
-    {24,0,-28, 2.2f,3,24, RGB(40,90,190)},
-    {24,0,28, 2.2f,3,24, RGB(40,90,190)},
-    {36,0,-28, 2.2f,3,24, RGB(40,90,190)},
-    {36,0,28, 2.2f,3,24, RGB(40,90,190)},
-    {-6,0,-4, 3,0.8f,2, RGB(240,200,60)}, {6,0,5, 3,0.8f,2, RGB(240,200,60)},
-    {-30,0,0, 2,1.2f,4, RGB(170,110,60)}, {30,0,-3, 2,1.2f,4, RGB(170,110,60)}, {0,0,0, 2.5f,1,2.5f, RGB(230,230,235)},
-    {-8,0,-46, 3,1,3, RGB(230,200,150)}, {0,0,-46, 3,1,3, RGB(230,200,150)}, {8,0,-46, 3,1,3, RGB(230,200,150)} };
-static Block tbloq[96];
+static const Block m_arco[] = { {0.00f,-1,0.00f, 73.60f,1,73.60f, RGB(235,235,242)},
+    {0.00f,0,36.00f, 73.60f,4,1.00f, RGB(90,170,230)},
+    {0.00f,0,-36.00f, 73.60f,4,1.00f, RGB(240,110,110)},
+    {36.00f,0,0.00f, 1.00f,4,73.60f, RGB(240,110,110)},
+    {-36.00f,0,0.00f, 1.00f,4,73.60f, RGB(110,210,120)},
+    {-28.80f,0,-9.60f, 12.80f,4,0.60f, RGB(110,210,120)},
+    {-8.80f,0,-9.60f, 17.60f,4,0.60f, RGB(245,200,70)},
+    {12.00f,0,-9.60f, 14.40f,4,0.60f, RGB(245,200,70)},
+    {29.60f,0,-9.60f, 11.20f,4,0.60f, RGB(190,130,230)},
+    {-20.00f,0,11.20f, 14.40f,4,0.60f, RGB(190,130,230)},
+    {2.40f,0,11.20f, 20.80f,4,0.60f, RGB(245,150,70)},
+    {26.40f,0,11.20f, 17.60f,4,0.60f, RGB(245,150,70)},
+    {-33.60f,0,11.20f, 3.20f,4,0.60f, RGB(90,170,230)},
+    {-12.80f,0,-29.60f, 0.60f,4,11.20f, RGB(90,170,230)},
+    {-12.80f,0,-14.40f, 0.60f,4,9.60f, RGB(240,110,110)},
+    {14.40f,0,-32.00f, 0.60f,4,6.40f, RGB(240,110,110)},
+    {14.40f,0,-16.80f, 0.60f,4,14.40f, RGB(110,210,120)},
+    {-6.40f,0,15.20f, 0.60f,4,8.00f, RGB(110,210,120)},
+    {-6.40f,0,29.60f, 0.60f,4,11.20f, RGB(245,200,70)},
+    {19.20f,0,13.60f, 0.60f,4,4.80f, RGB(245,200,70)},
+    {19.20f,0,28.00f, 0.60f,4,14.40f, RGB(190,130,230)},
+    {-22.40f,0,-16.00f, 3.00f,1,1.60f, RGB(250,215,80)},
+    {4.80f,0,-19.20f, 2.00f,1.2,2.00f, RGB(250,215,80)},
+    {25.60f,0,-28.80f, 3.00f,1,1.50f, RGB(250,215,80)},
+    {-22.40f,0,22.40f, 2.50f,1,1.50f, RGB(250,215,80)},
+    {12.80f,0,3.20f, 2.00f,1,3.00f, RGB(250,215,80)},
+    {-19.20f,0,0.00f, 1.50f,1,3.00f, RGB(250,215,80)} };
+static Block tbloq[900];
 static int ntbloq;
-#define NBTIENDA ((int)(sizeof m_tienda / sizeof m_tienda[0]))
 static const Block m_noche[] = { {0,-1,0, 36,1,36, RGB(35,50,40)},
     /* cabana oeste */
     {-9,0,4, 6,3,0.6f, RGB(95,60,35)}, {-11.7f,0,1, 0.6f,3,6, RGB(95,60,35)}, {-9,0,-2, 6,3,0.6f, RGB(95,60,35)},
@@ -2219,12 +2225,124 @@ static void guardar_nivel(void)
     if (f) { fwrite(nivel, sizeof(Cubo), ncubos, f); fclose(f); }
 }
 static const float cuna_go[8][2] = { {-3,3}, {3,3}, {-16,2}, {0,18}, {16,18}, {-16,-14}, {16,-14}, {-16,18} };
+static float suelo(float x, float z);
+static unsigned thash(int i, int j, int k)
+{
+    unsigned x = (unsigned)i*73856093u ^ (unsigned)j*19349663u ^ (unsigned)k*83492791u;
+    x ^= x >> 13; x *= 0x5bd1e995u; x ^= x >> 15;
+    return x;
+}
+static int tcell(int i, int j)
+{
+    if (i == 0 && j == 0) return 3;
+    if (i == 0 && j == -2) return 7;
+    return (int)(thash(i, j, 0) % 6);
+}
+static int tnp(int t) { return t == 2 ? 3 : t == 3 ? 6 : t == 4 ? 3 : 2; }
+static int tpieza(int i, int j, int k, float *x, float *z, int *tp)
+{
+    int t = tcell(i, j), m;
+    float cx = i*30.0f, cz = j*30.0f;
+    float r1 = (thash(i, j, 10 + k) % 2001)/1000.0f - 1, r2 = (thash(i, j, 50 + k) % 2001)/1000.0f - 1;
+    if (k >= tnp(t)) return 0;
+    for (m = 0; m < ngone; m++) if (tgone[m][0] == i && tgone[m][1] == j && tgone[m][2] == k) return 0;
+    if (t == 2) { *x = cx + r1*5; *z = cz + r2*5; }
+    else if (t == 3 || t == 4 || t == 7) { *x = cx + r1*11; *z = cz + r2*11; }
+    else if (r2 > 0) { *x = cx + r1*11; *z = cz + ((k&1) ? 13.5f : -13.5f); }
+    else { *z = cz + r1*11; *x = cx + ((k&1) ? 13.5f : -13.5f); }
+    *tp = (int)(thash(i, j, 100 + k) % 8);
+    return 1;
+}
+static int titem(int i, int j, int k, float *x, float *z, int *ty)
+{
+    int m;
+    float cx = i*30.0f, cz = j*30.0f;
+    float r1 = (thash(i, j, 20 + k) % 2001)/1000.0f - 1, r2 = (thash(i, j, 60 + k) % 2001)/1000.0f - 1;
+    for (m = 0; m < ncons; m++) if (tcons[m][0] == i && tcons[m][1] == j && tcons[m][2] == k) return 0;
+    if (r2 > 0) { *x = cx + r1*13; *z = cz + ((k&1) ? 14.2f : -14.2f); }
+    else { *z = cz + r1*13; *x = cx + ((k&1) ? 14.2f : -14.2f); }
+    *ty = (int)(thash(i, j, 200 + k) & 1);
+    return 1;
+}
+static int tadd(int n, float x, float y, float z, float w, float h, float d, unsigned int c)
+{
+    if (n >= 880) return n;
+    tbloq[n].x = x; tbloq[n].y = y; tbloq[n].z = z; tbloq[n].w = w; tbloq[n].h = h; tbloq[n].d = d; tbloq[n].color = c;
+    return n + 1;
+}
+static void tdim(int tp, int yw, int pi, int ro, float *w, float *h, float *d, int *q)
+{
+    float W = tmw[tp], H = tmh[tp], D = tmd[tp], t;
+    if (ro & 1) { t = W; W = H; H = t; }
+    if (pi == 2) { t = H; H = D; D = t; }
+    *q = ((yw + 1) >> 1) & 3;
+    if (yw & 1) { t = W > D ? W : D; W = D = t; }
+    else if (*q & 1) { t = W; W = D; D = t; }
+    *w = W; *h = H; *d = D;
+}
+static int tobj(int n, float x, float y, float z, int tp, int yw, int pi, int ro)
+{
+    float w, h, d, len, rh;
+    int q, s;
+    tdim(tp, yw, pi, ro, &w, &h, &d, &q);
+    if (pi != 1) return tadd(n, x, y, z, w, h, d, tmc[tp]);
+    len = (q & 1) ? w : d; rh = len*0.6f;
+    for (s = 0; s < 5; s++) {                                   /* rampa: 5 escalones */
+        float f = (s + 0.5f)/5 - 0.5f, hh = rh*(s + 1)/5, sl = len/5, sx = x, sz = z, sw = w, sd = d;
+        if (q == 0) { sz = z + f*len; sd = sl; }
+        else if (q == 2) { sz = z - f*len; sd = sl; }
+        else if (q == 1) { sx = x + f*len; sw = sl; }
+        else { sx = x - f*len; sw = sl; }
+        n = tadd(n, sx, y, sz, sw, hh, sd, tmc[tp]);
+    }
+    return n;
+}
+static int tcelda(int i, int j, int n)
+{
+    float cx = i*30.0f, cz = j*30.0f, x, z;
+    int t = tcell(i, j), k, a, b, tp;
+    unsigned int col = tcols[(thash(i, j, 1) >> 4) % 4];
+    if (t == 0 || t == 5)
+        for (k = 0; k < 4; k++) { x = cx - 9 + k*6; n = tadd(n, x, 0, cz - 7, 2.2f, 3, 9, col); n = tadd(n, x, 0, cz + 7, 2.2f, 3, 9, col); }
+    else if (t == 1)
+        for (k = 0; k < 4; k++) { z = cz - 9 + k*6; n = tadd(n, cx - 7, 0, z, 9, 3, 2.2f, col); n = tadd(n, cx + 7, 0, z, 9, 3, 2.2f, col); }
+    else if (t == 2)
+        for (a = -1; a <= 1; a += 2) {
+            n = tadd(n, cx - 4.875f, 0, cz + a*8.0f, 6.25f, 3.5f, 0.6f, col); n = tadd(n, cx + 4.875f, 0, cz + a*8.0f, 6.25f, 3.5f, 0.6f, col);
+            n = tadd(n, cx + a*8.0f, 0, cz - 4.875f, 0.6f, 3.5f, 6.25f, col); n = tadd(n, cx + a*8.0f, 0, cz + 4.875f, 0.6f, 3.5f, 6.25f, col);
+        }
+    else if (t == 4)
+        for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) n = tadd(n, cx + a*8.0f, 0, cz + b*8.0f, 1.4f, 4, 1.4f, RGB(150,150,160));
+    else if (t == 7) {
+        n = tadd(n, -8, 0, -46, 3, 1, 3, RGB(230,200,150)); n = tadd(n, 0, 0, -46, 3, 1, 3, RGB(230,200,150)); n = tadd(n, 8, 0, -46, 3, 1, 3, RGB(230,200,150));
+    }
+    for (k = 0; k < tnp(t); k++)
+        if (tpieza(i, j, k, &x, &z, &tp)) n = tobj(n, x, 0, z, tp, 0, 0, 0);
+    return n;
+}
 static void tienda_mapa(void)
 {
+    int ci = (int)floorf((px + 15)/30), cj = (int)floorf((pz + 15)/30), i, j, k, n = 0;
+    tci = ci; tcj = cj;
+    n = tadd(n, ci*30.0f, -1, cj*30.0f, 220, 1, 220, RGB(205,195,175));
+    for (i = ci - 2; i <= ci + 2; i++) for (j = cj - 2; j <= cj + 2; j++) n = tcelda(i, j, n);
+    for (k = 0; k < nplc; k++) n = tobj(n, tplx[k], tply[k], tplz[k], tplt[k], tpyw[k], tppi[k], tpro[k]);
+    ntbloq = n;
+}
+static void tanillo(void)                                   /* empleados en anillo alrededor */
+{
     int k;
-    for (k = 0; k < NBTIENDA; k++) tbloq[k] = m_tienda[k];
-    for (k = 0; k < ncaj; k++) tbloq[NBTIENDA + k] = (Block){ tcaj[k][0], 0, tcaj[k][1], 2, 2, 2, RGB(175,130,80) };
-    ntbloq = NBTIENDA + ncaj;
+    for (k = 0; k < 6; k++) {
+        float ang = k*1.047f + (rand()%100)*0.01f;
+        bot[k].x = px + sinf(ang)*38; bot[k].z = pz + cosf(ang)*38;
+        ttx[k] = bot[k].x; ttz[k] = bot[k].z; tlx[k] = bot[k].x; tlz[k] = bot[k].z;
+    }
+}
+static void rsortear(int *arr, int m, int n)
+{
+    int k, c = 0;
+    for (k = 0; k < m; k++) arr[k] = 0;
+    while (c < n) { k = rand()%m; if (!arr[k]) { arr[k] = 1; c++; } }
 }
 static int hrareza(void) { int r = rand()%100; return r < 50 ? 1 : r < 80 ? 2 : r < 95 ? 3 : 4; }
 
@@ -2335,25 +2453,30 @@ static void go(int s)
         say("Junta 6 frascos. Cuidado con las Pelusas");
     }
     if (s == RAINBOW) {
-        int k, n = 0;
-        rcub = rlleva = 0; rstam = 100; escondido = 0; mcl = 0; rdir = 1; mcaza = 0;
-        for (k = 0; k < 8; k++) rcon[k] = 0;
-        while (n < 5) { k = rand()%8; if (!rcon[k]) { rcon[k] = 1; n++; } }
-        bot[0].x = -15; bot[0].z = -14; bot[0].fase = 4; bot[0].hp = 0; rlx = bot[0].x; rlz = bot[0].z;
-        bot[1].hp = 0; bot[2].x = -20; bot[2].z = -3;
+        int k;
+        rstage = rcub = rfd = rfoc = rcaja = rlleva = rltipo = 0; rstam = 100; escondido = 0; mcl = 0; rdir = 1; mcaza = 0;
+        rsortear(rcon, 10, 5);
+        for (k = 0; k < 10; k++) rfood[k] = 0;
+        for (k = 0; k < 8; k++) rbulb[k] = 0;
+        for (k = 0; k < 4; k++) rlit[k] = 0;
+        bot[0].x = -24; bot[0].z = -22.4f; bot[0].fase = 4; bot[0].hp = 0; rlx = bot[0].x; rlz = bot[0].z;
+        bot[1].hp = 0; bot[2].x = -32; bot[2].z = -4.8f;
         px = 0; pz = -1; camDist = 9; camPitch = 0.5f;
-        say("Lleva 5 cubos a la Caja");
+        say("Etapa 1: lleva 5 cubos a la Caja");
     }
     if (s == TIENDA) {
         int k;
-        tnoche = 1; tfase = 0; ttick = 0; tcl = 0; tcaza = 0; escondido = 0; thung = 100; tstam = 100; hp = 100;
-        for (k = 0; k < 14; k++) tcomida[k] = 1;
-        for (k = 0; k < 16; k++) tcar[k] = 1;
-        for (k = 0; k < 3; k++) ttoy[k] = 1;
-        ncaj = tmano = 0; tienda_mapa();
-        for (k = 0; k < 6; k++) { bot[k].x = tpost[k][0]; bot[k].z = tpost[k][1]; bot[k].hp = 0; bot[k].cool = 0; tlx[k] = bot[k].x; tlz[k] = bot[k].z; }
-        px = 0; pz = -10; camDist = 9; camPitch = 0.5f;
-        say("Dia 1: junta comida. Sobrevive 5 noches");
+        tnoche = 1; tfase = 0; ttick = 0; thung = tsed = tstam = 100; hp = 100; nplc = 0; ngone = ncons = 0;
+        tcar = -1; tfon = 0; tcax = 0; tcy = 0.5f; twh = tfollow = 0; thx = 0; thz = -6;
+        for (k = 0; k < 3; k++) { tplx[k] = -8.0f + k*8; tply[k] = 1.0f; tplz[k] = -46; tplt[k] = 5 + k; tpyw[k] = tppi[k] = tpro[k] = 0; }
+        nplc = 3;
+        px = 0; pz = -6; tienda_mapa();
+        for (k = 0; k < 20 && suelo(px, pz) > 0.3f; k++) pz += 2;
+        tanillo();
+        for (k = 0; k < 6; k++) { bot[k].hp = 0; bot[k].cool = 0; }
+        bot[6].x = 5; bot[6].z = -8; bot[6].hp = 1; bot[6].cool = 0; ftx = 5; ftz = -8;
+        camDist = 9; camPitch = 0.5f;
+        say("Lunes. Busca comida y bebida. SELECT: muebles");
     }
     if (s == LOBBY) say("Entra a un portal");
     if (s == OBBY) say("Llega al bloque dorado");
@@ -3217,157 +3340,277 @@ static void colinas(void)
     }
 }
 
-static void rainbow(int accion)
+static void rainbow(int accion, unsigned int pressed)
 {
     Actor *lg = &bot[0], *ci = &bot[1], *ra = &bot[2];
     int i;
     float d;
     timer++;
     rstam += 0.25f; if (rstam > 100) rstam = 100;
-    if (accion) {
-        if (escondido) { escondido = 0; snd(S_CLICK); }
-        else for (i = 0; i < 4; i++)
-            if (dist2(px, pz, mclx[i][0], mclx[i][1]) < 2.3f) { escondido = 1; mcl = i; snd(S_CLICK); break; }
+    if ((pressed & PSP_CTRL_SELECT) && !escondido) {            /* esconderte en una caja */
+        if (rcaja) { rcaja = 0; snd(S_CLICK); say("Saliste de la caja"); }
+        else if (rlleva) say("No puedes con algo en las manos");
+        else { rcaja = 1; snd(S_CLICK); say("Dentro de la caja: lento pero casi invisible"); }
     }
-    if (!escondido) {
-        if (!rlleva)
-            for (i = 0; i < 8; i++)
-                if (rcon[i] && dist2(px, pz, msx[i][0], msx[i][1]) < 1.4f) { rcon[i] = 0; rlleva = 1 + i; snd(S_TOMA); say("Llevalo a la Caja del centro"); break; }
-        if (rlleva && dist2(px, pz, 0, 3) < 2.4f) {
-            rcub++; rlleva = 0; snd(S_DING);
-            if (rcub >= 5) say("Listo! Sal por la puerta norte");
-            else if (rcub == 2) { ci->hp = 1; ci->x = px < 0 ? 18.0f : -18.0f; ci->z = pz < 0 ? 18.0f : -18.0f; ci->fase = 0; say("Despierta El Ciego... no corras cerca"); }
-            else say("Cubo entregado");
+    if (accion && !rcaja) {
+        if (escondido) { escondido = 0; snd(S_CLICK); }
+        else for (i = 0; i < 6; i++)
+            if (dist2(px, pz, rcl[i][0], rcl[i][1]) < 2.3f) { escondido = 1; mcl = i; snd(S_CLICK); break; }
+    }
+    if (!escondido && !rcaja) {
+        if (!rlleva) {
+            if (rstage == 0)
+                for (i = 0; i < 10; i++)
+                    if (rcon[i] && dist2(px, pz, rcs[i][0], rcs[i][1]) < 1.4f) { rcon[i] = 0; rlleva = 1 + i; rltipo = 1; snd(S_TOMA); say("Llevalo a la Caja del centro"); break; }
+            if (rstage == 1)
+                for (i = 0; i < 10; i++)
+                    if (rfood[i] && dist2(px, pz, rfs[i][0], rfs[i][1]) < 1.4f) { rfood[i] = 0; rlleva = 1 + i; rltipo = 2; snd(S_TOMA); say("Comida! Llevala a la Caja"); break; }
+            if (rstage == 2)
+                for (i = 0; i < 8; i++)
+                    if (rbulb[i] && dist2(px, pz, rbs[i][0], rbs[i][1]) < 1.4f) { rbulb[i] = 0; rlleva = 1 + i; rltipo = 3; snd(S_TOMA); say("Foco! Ponlo en una lampara de esquina"); break; }
         }
-        if (pz > 20.4f && fabsf(px) < 2.2f) {
-            if (rcub >= 5) { fin(1, "Escapaste del almacen!"); return; }
-            say("La puerta no abre: faltan cubos");
+        if (rlleva && rltipo <= 2 && dist2(px, pz, 0, 4) < 2.6f) {
+            snd(S_DING);
+            if (rltipo == 1) {
+                rcub++;
+                if (rcub >= 5) { rstage = 1; rsortear(rfood, 10, 5); say("Etapa 2: la Caja tiene hambre. Trae 5 comidas"); }
+                else if (rcub == 2) { ci->hp = 1; ci->x = px < 0 ? 28.0f : -28.0f; ci->z = pz < 0 ? 28.0f : -28.0f; ci->fase = 0; say("Despierta El Ciego... no corras cerca"); }
+                else say("Cubo entregado");
+            } else {
+                rfd++;
+                if (rfd >= 5) { rstage = 2; rsortear(rbulb, 8, 4); say("Etapa 3: se fue la luz! Trae 4 focos a las lamparas"); }
+                else say("Comida entregada");
+            }
+            rlleva = 0;
+        }
+        if (rlleva && rltipo == 3)
+            for (i = 0; i < 4; i++)
+                if (!rlit[i] && dist2(px, pz, rsock[i][0], rsock[i][1]) < 2.4f) {
+                    rlit[i] = 1; rfoc++; rlleva = 0; snd(S_DING);
+                    if (rfoc >= 4) { rstage = 3; say("Luces listas! Sal por la puerta norte"); }
+                    else say("Lampara encendida");
+                    break;
+                }
+        if (pz > 33.5f && fabsf(px) < 2.2f) {
+            if (rstage >= 3) { fin(1, "Escapaste del almacen!"); return; }
+            say("La puerta no abre todavia");
         }
     }
     /* Largo: te ve y te persigue */
     d = dist2(px, pz, lg->x, lg->z);
     if (lg->hp == 0) {
-        andar(lg, mruta[lg->fase][0], mruta[lg->fase][1], 0.055f);
-        if (dist2(lg->x, lg->z, mruta[lg->fase][0], mruta[lg->fase][1]) < 1.2f) lg->fase = (lg->fase + 1) % NRUTA;
-        if (!escondido && d < 12) { lg->hp = 1; snd(S_VIENTO); say("Largo te vio!"); }
+        andar(lg, rruta[lg->fase][0], rruta[lg->fase][1], 0.055f);
+        if (dist2(lg->x, lg->z, rruta[lg->fase][0], rruta[lg->fase][1]) < 1.2f) lg->fase = (lg->fase + 1) % NRR;
+        if (!escondido && d < (rcaja ? 4 : 12)) { lg->hp = 1; snd(S_VIENTO); say("Largo te vio!"); }
     } else {
-        if (escondido || d > 15) {
+        if (escondido || (rcaja && d > 6) || d > 16) {
             int k, mejor = 0; float bd = 999;
             lg->hp = 0;
-            for (k = 0; k < NRUTA; k++) { float q = dist2(lg->x, lg->z, mruta[k][0], mruta[k][1]); if (q < bd) { bd = q; mejor = k; } }
+            for (k = 0; k < NRR; k++) { float q = dist2(lg->x, lg->z, rruta[k][0], rruta[k][1]); if (q < bd) { bd = q; mejor = k; } }
             lg->fase = mejor;
         } else andar(lg, px, pz, 0.095f);
         if (!escondido && d < 1.3f) { fin(0, "Largo te atrapo"); return; }
     }
     if (dist2(lg->x, lg->z, rlx, rlz) < 0.012f) {
-        if (++lg->cool > 90) { lg->cool = 0; if (lg->hp) lg->hp = 0; else lg->fase = (lg->fase + 1) % NRUTA; }
+        if (++lg->cool > 90) { lg->cool = 0; if (lg->hp) lg->hp = 0; else lg->fase = (lg->fase + 1) % NRR; }
     } else lg->cool = 0;
     rlx = lg->x; rlz = lg->z;
-    if (escondido && dist2(lg->x, lg->z, mclx[mcl][0], mclx[mcl][1]) < 2.6f) {
+    if (escondido && dist2(lg->x, lg->z, rcl[mcl][0], rcl[mcl][1]) < 2.6f) {
         if (++mcaza > 120) { fin(0, "Largo te encontro en el armario"); return; }
     } else mcaza = 0;
     /* El Ciego: no ve, oye cuando corres */
     if (ci->hp) {
         d = dist2(px, pz, ci->x, ci->z);
         if (ci->hp == 1) {
-            andar(ci, mruta[ci->fase][0], mruta[ci->fase][1], 0.05f);
-            if (dist2(ci->x, ci->z, mruta[ci->fase][0], mruta[ci->fase][1]) < 1.2f || (timer % 600) == 0) ci->fase = (ci->fase + 1) % NRUTA;
-            if (!escondido && ((rcorre && d < 22) || d < 3)) { ci->hp = 2; rtx = px; rtz = pz; ci->cool = 240; snd(S_VIENTO); say("El Ciego te oyo!"); }
+            andar(ci, rruta[ci->fase][0], rruta[ci->fase][1], 0.05f);
+            if (dist2(ci->x, ci->z, rruta[ci->fase][0], rruta[ci->fase][1]) < 1.2f || (timer % 600) == 0) ci->fase = (ci->fase + 1) % NRR;
+            if (!escondido && (rcaja ? d < 2 : ((rcorre && d < 28) || d < 3))) { ci->hp = 2; rtx = px; rtz = pz; ci->cool = 240; snd(S_VIENTO); say("El Ciego te oyo!"); }
         } else {
             andar(ci, rtx, rtz, 0.1f);
-            if (rcorre && !escondido && d < 22) { rtx = px; rtz = pz; ci->cool = 240; }
+            if (rcorre && !escondido && d < 28) { rtx = px; rtz = pz; ci->cool = 240; }
             if (--ci->cool <= 0 || dist2(ci->x, ci->z, rtx, rtz) < 1) ci->hp = 1;
         }
         if (!escondido && d < 1.3f) { fin(0, "El Ciego te atrapo"); return; }
     }
     rcorre = 0;
     /* Rapido: cruza el pasillo central, hay que saltarlo */
-    ra->x += rdir*0.12f;
-    if (ra->x > 20) rdir = -1;
-    if (ra->x < -20) rdir = 1;
-    ra->z = -3; ra->face = rdir > 0 ? 1.5708f : -1.5708f;
+    ra->x += rdir*0.14f;
+    if (ra->x > 32) rdir = -1;
+    if (ra->x < -32) rdir = 1;
+    ra->z = -4.8f; ra->face = rdir > 0 ? 1.5708f : -1.5708f;
     if (!escondido && fabsf(px - ra->x) < 1.0f && fabsf(pz - ra->z) < 1.0f && py < 2) { fin(0, "Rapido te arrollo"); return; }
 }
 
-static void tienda(int accion, unsigned int pressed)
+static char tfl(float dx, float dz)
 {
-    int i, n = tnoche + 2;
+    float f = dx*sinf(camYaw) + dz*cosf(camYaw), r = -dx*cosf(camYaw) + dz*sinf(camYaw);
+    if (fabsf(f) >= fabsf(r)) return f > 0 ? '^' : 'v';
+    return r > 0 ? '>' : '<';
+}
+
+static void thold(float *hx, float *hy, float *hz)
+{
+    float w, h, d, dd;
+    int q;
+    tdim(tcar, tcyw, tcpi, tcro, &w, &h, &d, &q);
+    dd = 1.8f + 0.5f*(w > d ? w : d);
+    *hx = px + sinf(face)*dd; *hz = pz + cosf(face)*dd; *hy = py + tcy;
+}
+
+static void tienda(unsigned int held, unsigned int pressed)
+{
+    int i, j, k, n = tnoche + 2, ci, cj;
+    Actor *fr = &bot[6];
+    float d;
     if (n > 6) n = 6;
     timer++; ttick++;
     tstam += 0.25f; if (tstam > 100) tstam = 100;
+    if (twh) twh--;
+    if (tfollow) tfollow--;
+    ci = (int)floorf((px + 15)/30); cj = (int)floorf((pz + 15)/30);
+    if (ci != tci || cj != tcj) tienda_mapa();
     if (tfase == 0 && ttick >= TDIA) {
-        tfase = 1; ttick = 0;
+        tfase = 1; ttick = 0; tanillo();
         for (i = 0; i < n; i++) { bot[i].hp = 1; bot[i].cool = 0; }
-        snd(S_TRUENO); say("Anochecio! Escondete o corre");
+        snd(S_TRUENO); say("Anochecio! Construye un refugio o corre");
     } else if (tfase == 1 && ttick >= TNOCHE) {
-        if (tnoche >= 5) { fin(1, "Sobreviviste 5 noches en la tienda!"); return; }
-        tnoche++; tfase = 0; ttick = 0; escondido = 0; snd(S_GANA);
-        for (i = 0; i < 14; i++) tcomida[i] = 1;
-        for (i = 0; i < 16; i++) tcar[i] = 1;
-        for (i = 0; i < 3; i++) ttoy[i] = 1;
-        for (i = 0; i < 6; i++) { bot[i].x = tpost[i][0]; bot[i].z = tpost[i][1]; bot[i].hp = 0; }
-        snprintf(msg, sizeof msg, "Amanece. Dia %d: busca comida", tnoche);
+        int dia;
+        if (tnoche >= 7) { fin(1, "Sobreviviste una semana en la tienda!"); return; }
+        tnoche++; tfase = 0; ttick = 0; snd(S_GANA);
+        tanillo();
+        for (i = 0; i < 6; i++) bot[i].hp = 0;
+        dia = (tnoche - 1) % 7;
+        if (dia == 0 || dia == 4) { ncons = 0; snprintf(msg, sizeof msg, "%s: reabastecieron la tienda!", tdias[dia]); }
+        else snprintf(msg, sizeof msg, "%s: no hay reposicion hoy", tdias[dia]);
     }
-    thung -= 0.018f;
-    if (thung <= 0) { thung = 0; if (timer % 30 == 0) hp--; }
-    else if (thung > 60 && hp < 100 && timer % 90 == 0) hp++;
-    if (hp <= 0) { fin(0, "Moriste de hambre"); return; }
-    if (accion) {
-        if (escondido) { escondido = 0; snd(S_CLICK); }
-        else for (i = 0; i < 6; i++)
-            if (dist2(px, pz, tref[i][0], tref[i][1]) < 2.3f) { escondido = 1; tcl = i; snd(S_CLICK); break; }
+    thung -= 0.012f; tsed -= 0.016f;
+    if (thung < 0) thung = 0;
+    if (tsed < 0) tsed = 0;
+    if (thung <= 0 || tsed <= 0) { if (timer % 30 == 0) hp--; }
+    else if (thung > 60 && tsed > 60 && hp < 100 && timer % 90 == 0) hp++;
+    if (hp <= 0) { fin(0, thung <= 0 ? "Moriste de hambre" : "Moriste de sed"); return; }
+    /* comida y bebida repartidas por la tienda */
+    for (i = ci - 1; i <= ci + 1; i++) for (j = cj - 1; j <= cj + 1; j++) for (k = 0; k < 3; k++) {
+        float x, z; int ty;
+        if (titem(i, j, k, &x, &z, &ty) && dist2(px, pz, x, z) < 1.4f) {
+            if (ncons < 320) { tcons[ncons][0] = i; tcons[ncons][1] = j; tcons[ncons][2] = k; ncons++; }
+            if (ty == 0) { thung += 25; if (thung > 100) thung = 100; say("Comiste algo. +25 hambre"); }
+            else { tsed += 30; if (tsed > 100) tsed = 100; tstam += 25; if (tstam > 100) tstam = 100; say("Bebiste algo. +30 sed y energia"); }
+            snd(S_CURA);
+        }
     }
-    if (!escondido)
-        for (i = 0; i < 14; i++)
-            if (tcomida[i] && dist2(px, pz, tcom[i][0], tcom[i][1]) < 1.3f) {
-                tcomida[i] = 0; thung += 25; if (thung > 100) thung = 100; snd(S_CURA); say("Comiste algo. +25 hambre");
+    if (pressed & PSP_CTRL_SELECT) { twh = 300; tfollow = 600; snd(S_VIENTO); say("Silbaste! Tu amigo viene"); }
+    /* CUADRADO: agarrar (mantener). Soltar: queda fijo, incluso en el aire */
+    if (tcar < 0 && !tfon && (pressed & PSP_CTRL_SQUARE)) {
+        float fx = px + sinf(face)*2.6f, fz = pz + cosf(face)*2.6f, best = 1e9f, w, h, d, x, z, dd;
+        int bkind = 0, bi = 0, bj = 0, bk = 0, btp = 0, tp, q;
+        for (i = ci - 1; i <= ci + 1; i++) for (j = cj - 1; j <= cj + 1; j++)
+            for (k = 0; k < 6; k++)
+                if (tpieza(i, j, k, &x, &z, &tp)) {
+                    tdim(tp, 0, 0, 0, &w, &h, &d, &q);
+                    dd = dist2(fx, fz, x, z);
+                    if (fabsf(fx - x) < w/2 + 1.2f && fabsf(fz - z) < d/2 + 1.2f && dd < best && py < h + 0.5f) { best = dd; bkind = 1; bi = i; bj = j; bk = k; btp = tp; }
+                }
+        for (k = 0; k < nplc; k++) {
+            tdim(tplt[k], tpyw[k], tppi[k], tpro[k], &w, &h, &d, &q);
+            dd = dist2(fx, fz, tplx[k], tplz[k]);
+            if (fabsf(fx - tplx[k]) < w/2 + 1.2f && fabsf(fz - tplz[k]) < d/2 + 1.2f && dd < best && tply[k] < py + 3.5f && tply[k] + h > py - 0.5f) { best = dd; bkind = 2; bk = k; }
+        }
+        if (bkind == 1 && ngone >= 320) say("No puedes mover mas objetos sueltos");
+        else if (bkind == 0) say("Nada para agarrar: apunta a un objeto");
+        else {
+            if (bkind == 1) {
+                tgone[ngone][0] = bi; tgone[ngone][1] = bj; tgone[ngone][2] = bk; ngone++;
+                tcar = btp; tcyw = tcpi = tcro = 0;
+            } else {
+                tcar = tplt[bk]; tcyw = tpyw[bk]; tcpi = tppi[bk]; tcro = tpro[bk];
+                nplc--; tplx[bk] = tplx[nplc]; tply[bk] = tply[nplc]; tplz[bk] = tplz[nplc];
+                tplt[bk] = tplt[nplc]; tpyw[bk] = tpyw[nplc]; tppi[bk] = tppi[nplc]; tpro[bk] = tpro[nplc];
             }
-    if (!escondido) {
-        for (i = 0; i < 16; i++)
-            if (tcar[i] && dist2(px, pz, tcart[i][0], tcart[i][1]) < 1.5f) { tcar[i] = 0; tmano++; snd(S_TOMA); say("Carton! SELECT: poner caja"); }
-        for (i = 0; i < 3; i++)
-            if (ttoy[i] && dist2(px, pz, -8.0f + i*8, -43.5f) < 2.2f) {
-                ttoy[i] = 0; snd(S_DING);
-                if (i == 0) { tstam = 100; thung += 15; if (thung > 100) thung = 100; say("Cubo de colores: aguante al maximo"); }
-                else if (i == 1) { tmano += 5; say("Piramix: +5 cajas"); }
-                else { hp += 30; if (hp > 100) hp = 100; say("Peluche: +30 vida"); }
+            tcy = 0.5f; tcax = 0; tienda_mapa(); snd(S_TOMA);
+            snprintf(msg, sizeof msg, "%s: R girar, L+R eje, arriba/abajo altura", tmn[tcar]);
+        }
+    }
+    if (tcar >= 0) {
+        float hx, hy, hz, w, h, d;
+        int q;
+        if ((held & PSP_CTRL_UP) && tcy < 6) tcy += 0.08f;
+        if ((held & PSP_CTRL_DOWN) && tcy > 0) tcy -= 0.08f;
+        if (tcy < 0) tcy = 0;
+        if ((pressed & PSP_CTRL_RTRIGGER) && !(held & PSP_CTRL_LTRIGGER)) {
+            if (tcax == 0) tcyw = (tcyw + 1) & 7;
+            else if (tcax == 1) tcpi = (tcpi + 1) % 3;
+            else tcro ^= 1;
+            snd(S_CLICK);
+        }
+        if ((pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && (held & PSP_CTRL_LTRIGGER) && (held & PSP_CTRL_RTRIGGER)) {
+            tcax = (tcax + 1) % 3; snd(S_CLICK);
+            say(tcax == 0 ? "Eje Y: giro horizontal (paredes)" : tcax == 1 ? "Eje X: inclinar (rampas)" : "Eje Z: de costado");
+        }
+        if (pressed & PSP_CTRL_TRIANGLE) {                      /* lanzar */
+            thold(&hx, &hy, &hz);
+            tfon = 1; tfn = 0; tfx = hx; tfy = hy + 0.4f; tfz = hz;
+            tfvx = sinf(face)*0.45f; tfvz = cosf(face)*0.45f; tfvy = 0.2f;
+            tfty = tcar; tfyw = tcyw; tfpi = tcpi; tfro = tcro; tcar = -1; snd(S_ESPADA);
+        } else if (!(held & PSP_CTRL_SQUARE)) {                 /* soltar */
+            int tr;
+            thold(&hx, &hy, &hz);
+            tdim(tcar, tcyw, tcpi, tcro, &w, &h, &d, &q);
+            if (nplc >= 120) say("Limite de objetos puestos (120)");
+            else {
+                for (tr = 0; tr < 8; tr++) {
+                    if (fabsf(hx - px) < w/2 + 0.5f && fabsf(hz - pz) < d/2 + 0.5f && hy < py + 1.8f && hy + h > py) { hx += sinf(face)*0.7f; hz += cosf(face)*0.7f; }
+                    else break;
+                }
+                tplx[nplc] = hx; tply[nplc] = hy; tplz[nplc] = hz; tplt[nplc] = tcar;
+                tpyw[nplc] = tcyw; tppi[nplc] = tcpi; tpro[nplc] = tcro; nplc++;
+                thx = hx; thz = hz; tcar = -1; tienda_mapa(); snd(S_TOMA);
             }
+        }
     }
-    if ((pressed & PSP_CTRL_SELECT) && !escondido) {            /* construir tu base */
-        float fx = px + sinf(face)*2.6f, fz = pz + cosf(face)*2.6f;
-        float gx = floorf(fx/2)*2 + 1, gz = floorf(fz/2)*2 + 1;
-        int k, ex = -1;
-        for (k = 0; k < ncaj; k++) if (fabsf(tcaj[k][0] - gx) < 0.1f && fabsf(tcaj[k][1] - gz) < 0.1f) { ex = k; break; }
-        if (ex >= 0) { tcaj[ex][0] = tcaj[ncaj-1][0]; tcaj[ex][1] = tcaj[ncaj-1][1]; ncaj--; tmano++; tienda_mapa(); snd(S_TOMA); say("Recogiste la caja"); }
-        else if (!tmano) say("No tienes cajas. Busca cartones");
-        else if (ncaj >= 40) say("Limite de cajas (40)");
-        else if (fabsf(gx) > 49 || fabsf(gz) > 49 || suelo(gx, gz) > 0.3f || dist2(px, pz, gx, gz) < 1.9f) say("No puedes poner la caja ahi");
-        else { tcaj[ncaj][0] = gx; tcaj[ncaj][1] = gz; ncaj++; tmano--; tienda_mapa(); snd(S_TOMA); say("Caja puesta"); }
+    if (tfon) {                                                 /* objeto volando */
+        float nx = tfx + tfvx, nz = tfz + tfvz, sf;
+        tfvy -= 0.012f;
+        if (suelo(nx, nz) > tfy + 0.3f) { tfvx = tfvz = 0; } else { tfx = nx; tfz = nz; }
+        tfy += tfvy; tfn++;
+        sf = suelo(tfx, tfz); if (sf < -50) sf = 0;
+        if ((tfy <= sf && tfvy < 0) || tfn > 300) {
+            tfon = 0;
+            if (nplc < 120) {
+                tplx[nplc] = tfx; tply[nplc] = sf; tplz[nplc] = tfz; tplt[nplc] = tfty;
+                tpyw[nplc] = tfyw; tppi[nplc] = tfpi; tpro[nplc] = tfro; nplc++;
+                thx = tfx; thz = tfz; tienda_mapa(); snd(S_TOMA);
+            }
+        }
     }
-    if (tfase == 1) {
-        int caza = 0;
+    /* tu amigo */
+    d = dist2(px, pz, fr->x, fr->z);
+    if (d > 110) { fr->x = px + 25; fr->z = pz + 25; }
+    else if (tfase == 1 || tfollow) { if (d > 5) andar(fr, px, pz, 0.11f); }
+    else {
+        if (--fr->cool <= 0 || dist2(fr->x, fr->z, ftx, ftz) < 1.5f) { ftx = px + (rand()%90 - 45); ftz = pz + (rand()%90 - 45); fr->cool = 400 + rand()%300; }
+        andar(fr, ftx, ftz, 0.06f);
+    }
+    if (tfase == 1)
         for (i = 0; i < n; i++) {
             Actor *a = &bot[i];
-            float d = dist2(px, pz, a->x, a->z);
+            d = dist2(px, pz, a->x, a->z);
+            if (d > 110) { float ang = rand()%628*0.01f; a->x = px + sinf(ang)*40; a->z = pz + cosf(ang)*40; }
             if (a->hp == 1) {
                 if (--a->cool <= 0 || dist2(a->x, a->z, ttx[i], ttz[i]) < 1.5f) {
-                    ttx[i] = (float)(rand()%90 - 45); ttz[i] = (float)(rand()%90 - 45); a->cool = 300 + rand()%300;
+                    ttx[i] = px + (rand()%90 - 45); ttz[i] = pz + (rand()%90 - 45); a->cool = 300 + rand()%300;
                 }
                 andar(a, ttx[i], ttz[i], 0.045f + 0.004f*tnoche);
-                if (!escondido && d < 14) { a->hp = 2; snd(S_VIENTO); say("Un empleado te vio!"); }
+                if (d < 14) { a->hp = 2; snd(S_VIENTO); say("Un empleado te vio!"); }
             } else {
-                andar(a, px, pz, 0.07f + 0.009f*tnoche);
-                if (escondido || d > 24) { a->hp = 1; a->cool = 0; }
+                andar(a, px, pz, 0.07f + 0.008f*tnoche);
+                if (d > 26) { a->hp = 1; a->cool = 0; }
             }
-            if (dist2(a->x, a->z, tlx[i], tlz[i]) < 0.012f) { if (a->hp == 1 && ++a->fase > 90) { a->fase = 0; a->cool = 0; } }
+            if (dist2(a->x, a->z, tlx[i], tlz[i]) < 0.012f) { if (++a->fase > 90) { a->fase = 0; a->cool = 0; if (a->hp == 2) a->hp = 1; } }
             else a->fase = 0;
             tlx[i] = a->x; tlz[i] = a->z;
-            if (!escondido && d < 1.3f) { fin(0, "Un empleado te atrapo"); return; }
-            if (escondido && dist2(a->x, a->z, tref[tcl][0], tref[tcl][1]) < 2.6f) caza = 1;
+            if (d < 1.3f) { fin(0, "Un empleado te atrapo"); return; }
         }
-        if (caza) { if (++tcaza > 120) { fin(0, "Te encontraron en el escondite"); return; } }
-        else tcaza = 0;
-    }
 }
 
 static void nueva_sala(void)
@@ -3932,15 +4175,15 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (scene == VILLA && enauto) { auto_villa(pad, pressed); return; }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
-    if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
-    if (b & (PSP_CTRL_RTRIGGER | PSP_CTRL_RIGHT)) camYaw -= 0.05f;
-    if ((b & PSP_CTRL_UP) && camPitch < 1.3f) camPitch += 0.03f;
-    if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f) camPitch -= 0.03f;
+    if ((b & PSP_CTRL_LEFT) || ((b & PSP_CTRL_LTRIGGER) && !(scene == TIENDA && tcar >= 0))) camYaw += 0.05f;
+    if ((b & PSP_CTRL_RIGHT) || ((b & PSP_CTRL_RTRIGGER) && !(scene == TIENDA && tcar >= 0))) camYaw -= 0.05f;
+    if ((b & PSP_CTRL_UP) && camPitch < 1.3f && !(scene == TIENDA && tcar >= 0)) camPitch += 0.03f;
+    if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f && !(scene == TIENDA && tcar >= 0)) camPitch -= 0.03f;
     if ((pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && (b & PSP_CTRL_LTRIGGER) && (b & PSP_CTRL_RTRIGGER)
-        && scene != EDITOR && scene != CARRERA) {
+        && scene != EDITOR && scene != CARRERA && !(scene == TIENDA && tcar >= 0)) {
         fp ^= 1; camYaw = face; snd(S_CLICK); say(fp ? "Primera persona (L+R: salir)" : "Tercera persona");
     }
-    if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO && scene != VILLA) camDist = camDist >= 17 ? 5 : camDist + 4;
+    if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO && scene != VILLA && scene != TIENDA) camDist = camDist >= 17 ? 5 : camDist + 4;
 
     if (swing) swing--;
     if (recarga) recarga--;
@@ -3969,8 +4212,9 @@ static void update(SceCtrlData *pad, unsigned int pressed)
         if (scene == ABANDONADO && perso == 3) vel = 0.155f;
         if (scene == ESPADAS || scene == VILLA || scene == HUEVO) vel = 0.17f;
         if (scene == COLINAS && (b & PSP_CTRL_CIRCLE) && jstam > 1) { vel = 0.19f; jstam -= 1.3f; }
-        if (scene == RAINBOW && (b & PSP_CTRL_CIRCLE) && rstam > 1) { vel = 0.19f; rstam -= 1.3f; rcorre = 1; }
+        if (scene == RAINBOW && (b & PSP_CTRL_CIRCLE) && rstam > 1 && !rcaja) { vel = 0.19f; rstam -= 1.3f; rcorre = 1; }
         if (scene == RAINBOW && rlleva) vel *= 0.92f;
+        if (scene == RAINBOW && rcaja) vel = 0.07f;
         if (scene == TIENDA && (b & PSP_CTRL_CIRCLE) && tstam > 1) { vel = 0.19f; tstam -= 1.3f; }
         if (scene == HUEVO && hcarga[0]) vel *= 0.8f;
         px += dx * vel; pz += dz * vel;
@@ -4012,8 +4256,8 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     }
 
     if (scene == PUERTAS && escondido) { px = armx; pz = armz; py = vy = 0; }
-    if ((scene == MANSION || scene == RAINBOW) && escondido) { px = mclx[mcl][0]; pz = mclx[mcl][1]; py = vy = 0; }
-    if (scene == TIENDA && escondido) { px = tref[tcl][0]; pz = tref[tcl][1]; py = vy = 0; }
+    if (scene == MANSION && escondido) { px = mclx[mcl][0]; pz = mclx[mcl][1]; py = vy = 0; }
+    if (scene == RAINBOW && escondido) { px = rcl[mcl][0]; pz = rcl[mcl][1]; py = vy = 0; }
     switch (scene) {
     case CARCEL: carcel((pressed & PSP_CTRL_SQUARE) != 0); break;
     case PUERTAS: puertas((pressed & PSP_CTRL_SQUARE) != 0); break;
@@ -4024,8 +4268,8 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case MANSION: mansion((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
     case ESCAPE: escape_prision(); break;
     case COLINAS: colinas(); break;
-    case RAINBOW: rainbow((pressed & PSP_CTRL_SQUARE) != 0); break;
-    case TIENDA: tienda((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
+    case RAINBOW: rainbow((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
+    case TIENDA: tienda(b, pressed); break;
     case LOBBY:
         for (i = 0; i < 20; i++) {
             const Block *k = &m_lobby[i+1];
@@ -4247,12 +4491,37 @@ static void dibujar_editor(void)
     }
 }
 
+static void tdeco(int tp, float x, float y, float z, int yw, int pi, int ro)
+{
+    int a, b, c;
+    if (yw || pi || ro) return;
+    if (tp == 5) {
+        for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) for (c = -1; c <= 1; c++)
+            box(x + a*0.5f, y + 0.24f + (b + 1)*0.46f, z + c*0.5f, 0.46f, 0.46f, 0.46f, rcol[(a*3 + b*2 + c + 9)%6]);
+    } else if (tp == 6) {
+        box(x, y, z, 1.84f, 0.46f, 1.84f, RGB(235,60,60)); box(x, y + 0.46f, z, 1.84f, 0.46f, 1.84f, RGB(250,220,40));
+        box(x, y + 0.92f, z, 1.84f, 0.46f, 1.84f, RGB(60,190,70)); box(x, y + 1.38f, z, 1.84f, 0.42f, 1.84f, RGB(50,150,240));
+    } else if (tp == 7) {
+        float fz = z + 0.6f;
+        box(x, y + 0.1f, fz, 0.9f, 0.7f, 0.06f, RGB(250,210,200));
+        box(x - 0.35f, y + 0.95f, fz, 0.38f, 0.38f, 0.07f, RGB(255,255,255)); box(x + 0.35f, y + 0.95f, fz, 0.38f, 0.38f, 0.07f, RGB(255,255,255));
+        box(x - 0.35f, y + 1.0f, fz + 0.04f, 0.16f, 0.16f, 0.06f, RGB(0,0,0)); box(x + 0.35f, y + 1.0f, fz + 0.04f, 0.16f, 0.16f, 0.06f, RGB(0,0,0));
+        box(x, y + 0.7f, fz + 0.08f, 0.4f, 0.25f, 0.25f, RGB(250,170,40));
+    }
+}
+static void tdibuja(int tp, float x, float y, float z, int yw, int pi, int ro)
+{
+    int n0 = ntbloq, n1 = tobj(n0, x, y, z, tp, yw, pi, ro), k;
+    for (k = n0; k < n1; k++) box(tbloq[k].x, tbloq[k].y, tbloq[k].z, tbloq[k].w, tbloq[k].h, tbloq[k].d, tbloq[k].color);
+    tdeco(tp, x, y, z, yw, pi, ro);
+}
+
 static void draw(void)
 {
     int i, n;
     const Block *map;
 
-    sceGuClearColor(scene == TIENDA ? (tfase ? RGB(10,12,25) : RGB(215,215,225)) : scene == RAINBOW ? RGB(200,225,250) : scene == COLINAS ? RGB(175,205,170) : scene == MANSION ? RGB(6,6,10) : scene == ESCAPE ? RGB(70,40,60) : scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : scene == PUERTAS ? RGB(10,5,5) : scene == VILLA ? cielo_villa() : scene == ZOMBIES ? RGB(70,60,85) : scene == BOSQUE ? (ciclo >= DIA ? RGB(8,10,30) : RGB(140,200,235)) : RGB(130,190,240));
+    sceGuClearColor(scene == RAINBOW && rstage == 2 ? RGB(20,20,40) : scene == TIENDA ? (tfase ? RGB(10,12,25) : RGB(215,215,225)) : scene == RAINBOW ? RGB(200,225,250) : scene == COLINAS ? RGB(175,205,170) : scene == MANSION ? RGB(6,6,10) : scene == ESCAPE ? RGB(70,40,60) : scene < LOBBY ? RGB(225,230,240) : scene == FABRICA ? RGB(30,20,45) : scene == ABANDONADO ? RGB(15,10,30) : scene == PUERTAS ? RGB(10,5,5) : scene == VILLA ? cielo_villa() : scene == ZOMBIES ? RGB(70,60,85) : scene == BOSQUE ? (ciclo >= DIA ? RGB(8,10,30) : RGB(140,200,235)) : RGB(130,190,240));
     sceGuClearDepth(0);
     sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
     sceGuDisable(GU_FOG);
@@ -4260,6 +4529,10 @@ static void draw(void)
         int on = mluz && !(mbat < 20 && (timer/6)%7 == 0);
         sceGuEnable(GU_FOG);
         sceGuFog((en_fp() ? 0 : camDist) + (on ? 3.0f : 0.5f), (en_fp() ? 0 : camDist) + (on ? 24.0f : 7.0f), RGB(6,6,10));
+    }
+    if (scene == RAINBOW && rstage == 2) {
+        sceGuEnable(GU_FOG);
+        sceGuFog((en_fp() ? 0 : camDist) + 5.0f, (en_fp() ? 0 : camDist) + 22.0f + rfoc*14.0f, RGB(20,20,40));
     }
     if (scene == TIENDA) {
         sceGuEnable(GU_FOG);
@@ -4526,71 +4799,86 @@ static void draw(void)
 #undef HUEVO3D
     }
     if (scene == TIENDA) {
-        int k, j;
-        for (k = 0; k < 6; k++)                                     /* productos en los estantes */
-            for (j = 0; j < 10; j++) {
-                float sx = (k < 3 ? -36.0f + k*12 : 12.0f + (k-3)*12), sz = (j < 5 ? -38.0f + j*4.5f : 18.0f + (j-5)*4.5f);
-                box(sx, 3, sz, 1.4f, 0.5f + (j%3)*0.3f, 1.6f, rcol[(k + j)%7]);
+        int ci = (int)floorf((px + 15)/30), cj = (int)floorf((pz + 15)/30), i2, j2, k, a, m, tp;
+        for (i2 = ci - 2; i2 <= ci + 2; i2++) for (j2 = cj - 2; j2 <= cj + 2; j2++) {
+            int t = tcell(i2, j2);
+            if (t == 2) box(i2*30.0f, 0.004f, j2*30.0f, 17, 0.01f, 17, RGB(150,110,150));
+            if (t == 7) box(i2*30.0f, 0.004f, j2*30.0f, 29.6f, 0.01f, 29.6f, RGB(250,230,160));
+        }
+        for (i2 = ci - 1; i2 <= ci + 1; i2++) for (j2 = cj - 1; j2 <= cj + 1; j2++) {
+            int t = tcell(i2, j2);
+            float cx = i2*30.0f, cz = j2*30.0f;
+            if (t == 0 || t == 5 || t == 1)                         /* productos en los estantes */
+                for (a = 0; a < 4; a++) for (m = 0; m < 6; m++) {
+                    float off = (m < 3 ? -7.0f : 7.0f), along = ((m%3) - 1)*3.0f;
+                    unsigned int cc = rcol[(a + m + i2 + j2 + 64)%7];
+                    if (t == 1) box(cx + off, 3, cz - 9 + a*6 + along*0.3f, 1.6f, 0.5f + (m%2)*0.3f, 1.4f, cc);
+                    else box(cx - 9 + a*6, 3, cz + off + along, 1.4f, 0.5f + (m%2)*0.3f, 1.6f, cc);
+                }
+            for (k = 0; k < 3; k++) {
+                float x, z; int ty;
+                if (titem(i2, j2, k, &x, &z, &ty)) {
+                    float by = 0.1f*sinf(timer*0.08f + k);
+                    if (ty == 0) { box(x, 0.2f + by, z, 0.5f,0.7f,0.5f, RGB(230,90,40)); box(x, 0.9f + by, z, 0.35f,0.12f,0.35f, RGB(255,230,150)); }
+                    else { box(x, 0.2f + by, z, 0.35f,0.9f,0.35f, RGB(60,150,240)); box(x, 1.1f + by, z, 0.2f,0.15f,0.2f, RGB(240,240,240)); }
+                }
             }
-        for (k = 0; k < 14; k++) if (tcomida[k]) {
-            box(tcom[k][0], 0.2f + 0.1f*sinf(timer*0.08f + k), tcom[k][1], 0.5f,0.7f,0.5f, RGB(230,90,40));
-            box(tcom[k][0], 0.9f + 0.1f*sinf(timer*0.08f + k), tcom[k][1], 0.35f,0.12f,0.35f, RGB(255,230,150));
         }
-        for (k = 0; k < 16; k++) if (tcar[k]) {
-            box(tcart[k][0], 0, tcart[k][1], 1.2f,0.8f,1.2f, RGB(175,130,80));
-            box(tcart[k][0], 0.8f, tcart[k][1], 1.2f,0.05f,0.25f, RGB(230,210,160));
+        for (i2 = ci - 1; i2 <= ci + 1; i2++) for (j2 = cj - 1; j2 <= cj + 1; j2++) for (k = 0; k < 6; k++) {
+            float lx, lz; int lt;
+            if (tpieza(i2, j2, k, &lx, &lz, &lt)) tdeco(lt, lx, 0, lz, 0, 0, 0);
         }
-        if (ttoy[0]) {                                              /* cubo de colores */
-            int a, b, c;
-            box(-8, 1.0f, -46, 1.35f,1.35f,1.35f, RGB(10,10,10));
-            for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) for (c = -1; c <= 1; c++)
-                box(-8 + a*0.46f, 1.47f + b*0.46f, -46 + c*0.46f, 0.42f,0.42f,0.42f, rcol[((a+1)*3 + (b+1)*2 + (c+1) + 5)%6]);
-        }
-        if (ttoy[1]) {                                              /* piramix */
-            box(0, 1.0f, -46, 1.8f,0.45f,1.8f, RGB(235,60,60)); box(0, 1.45f, -46, 1.3f,0.45f,1.3f, RGB(250,220,40));
-            box(0, 1.9f, -46, 0.8f,0.45f,0.8f, RGB(60,190,70)); box(0, 2.35f, -46, 0.4f,0.4f,0.4f, RGB(50,150,240));
-        }
-        if (ttoy[2]) {                                              /* peluche de pajarito rojo */
-            box(8, 1.0f, -46, 1.2f,1.0f,1.0f, RGB(225,60,70)); box(8, 1.9f, -46, 1.0f,0.8f,0.9f, RGB(225,60,70));
-            box(8, 1.1f, -45.5f, 0.8f,0.6f,0.05f, RGB(250,210,200));
-            box(7.65f, 2.15f, -45.52f, 0.28f,0.28f,0.08f, RGB(255,255,255)); box(8.35f, 2.15f, -45.52f, 0.28f,0.28f,0.08f, RGB(255,255,255));
-            box(7.68f, 2.18f, -45.46f, 0.12f,0.12f,0.06f, RGB(0,0,0)); box(8.32f, 2.18f, -45.46f, 0.12f,0.12f,0.06f, RGB(0,0,0));
-            box(8, 1.95f, -45.55f, 0.3f,0.2f,0.3f, RGB(250,170,40));
-            box(8, 1.6f, -45.5f, 0.5f,0.18f,0.08f, RGB(60,120,230));
-            box(7.3f, 1.2f, -46, 0.25f,0.6f,0.6f, RGB(200,45,55)); box(8.7f, 1.2f, -46, 0.25f,0.6f,0.6f, RGB(200,45,55));
-            box(7.7f, 1.0f, -45.7f, 0.3f,0.1f,0.4f, RGB(250,170,40)); box(8.3f, 1.0f, -45.7f, 0.3f,0.1f,0.4f, RGB(250,170,40));
-        }
-        for (k = 0; k < 6; k++) {                                   /* escondites de carton */
-            box(tref[k][0],0,tref[k][1], 2.6f,2.2f,2.6f, RGB(170,125,75));
-            box(tref[k][0],2.2f,tref[k][1], 2.6f,0.1f,0.5f, RGB(150,105,60));
-            box(tref[k][0],0.4f,tref[k][1] - 1.32f, 1.2f,1.4f,0.05f, RGB(90,60,35));
-        }
+        for (k = 0; k < nplc; k++) tdeco(tplt[k], tplx[k], tply[k], tplz[k], tpyw[k], tppi[k], tpro[k]);
+        if (tcar >= 0) { float hx, hy, hz; thold(&hx, &hy, &hz); tdibuja(tcar, hx, hy, hz, tcyw, tcpi, tcro); }
+        if (tfon) tdibuja(tfty, tfx, tfy, tfz, tfyw, tfpi, tfro);
         {
             int n = tnoche + 2;
             if (n > 6) n = 6;
             for (k = 0; k < n; k++) {                               /* empleados sin cara */
-                const Actor *a = &bot[k];
-                float fx = sinf(a->face), fz = cosf(a->face), br = a->hp == 2 ? 0.7f : 0.0f;
-                box(a->x - 0.3f,0,a->z, 0.4f,1.1f,0.4f, RGB(30,50,130)); box(a->x + 0.3f,0,a->z, 0.4f,1.1f,0.4f, RGB(30,50,130));
-                box(a->x,1.1f,a->z, 1.1f,1.5f,0.6f, RGB(250,210,40));
-                box(a->x - 0.75f + fx*br,1.0f,a->z + fz*br, 0.25f,1.6f,0.25f, RGB(250,210,40));
-                box(a->x + 0.75f + fx*br,1.0f,a->z + fz*br, 0.25f,1.6f,0.25f, RGB(250,210,40));
-                box(a->x,2.6f,a->z, 0.8f,0.9f,0.8f, RGB(230,222,212));
+                const Actor *e = &bot[k];
+                float fx = sinf(e->face), fz = cosf(e->face), br = e->hp == 2 ? 0.7f : 0.0f;
+                box(e->x - 0.3f,0,e->z, 0.4f,1.1f,0.4f, RGB(30,50,130)); box(e->x + 0.3f,0,e->z, 0.4f,1.1f,0.4f, RGB(30,50,130));
+                box(e->x,1.1f,e->z, 1.1f,1.5f,0.6f, RGB(250,210,40));
+                box(e->x - 0.75f + fx*br,1.0f,e->z + fz*br, 0.25f,1.6f,0.25f, RGB(250,210,40));
+                box(e->x + 0.75f + fx*br,1.0f,e->z + fz*br, 0.25f,1.6f,0.25f, RGB(250,210,40));
+                box(e->x,2.6f,e->z, 0.8f,0.9f,0.8f, RGB(230,222,212));
             }
         }
+        avatar(bot[6].x, 0, bot[6].z, bot[6].face, RGB(60,180,90), RGB(40,40,70), pieles[2], 0, 0);   /* tu amigo */
+        (void)tp;
     }
     if (scene == RAINBOW) {
         int k;
-        for (k = 0; k < 22; k++) box(-21 + 2*k, 0.005f, 0, 1.9f, 0.01f, 44, rcol[k%7]);
-        box(0,0,3, 2.4f,1.0f,2.4f, RGB(250,215,80)); box(0,1.0f,3, 2.0f,0.15f,2.0f, RGB(60,60,70));
-        for (k = 0; k < rcub; k++) box(-0.7f + k*0.35f, 1.15f, 3, 0.3f,0.3f,0.3f, rcol[k]);
-        for (k = 0; k < 8; k++) if (rcon[k]) box(msx[k][0], 0.4f + 0.15f*sinf(timer*0.08f + k), msx[k][1], 0.6f,0.6f,0.6f, rcol[k]);
-        for (k = 0; k < 4; k++) {
-            box(mclx[k][0],0,mclx[k][1], 1.6f,2.8f,1.8f, RGB(150,90,200));
-            box(mclx[k][0] + (mclx[k][0] > 0 ? -0.82f : 0.82f),0.3f,mclx[k][1], 0.05f,2.2f,0.1f, RGB(60,30,90));
+        for (k = 0; k < 37; k++) box(-36.8f + 2*k + 1, 0.005f, 0, 1.9f, 0.01f, 74, rcol[k%7]);
+        box(0,0,4, 2.4f,1.0f,2.4f, rstage >= 1 ? RGB(250,215,80) : RGB(200,170,60)); box(0,1.0f,4, 2.0f,0.15f,2.0f, RGB(60,60,70));
+        for (k = 0; k < rcub && k < 5; k++) box(-0.7f + k*0.35f, 1.15f, 4, 0.3f,0.3f,0.3f, rcol[k]);
+        for (k = 0; k < rfd && k < 5; k++) box(-0.7f + k*0.35f, 1.5f, 4, 0.25f,0.25f,0.25f, RGB(230,60,60));
+        if (rstage == 0) for (k = 0; k < 10; k++) if (rcon[k]) box(rcs[k][0], 0.4f + 0.15f*sinf(timer*0.08f + k), rcs[k][1], 0.6f,0.6f,0.6f, rcol[k%7]);
+        if (rstage == 1) for (k = 0; k < 10; k++) if (rfood[k]) {
+            box(rfs[k][0], 0.3f + 0.1f*sinf(timer*0.08f + k), rfs[k][1], 0.55f,0.55f,0.55f, RGB(230,60,60));
+            box(rfs[k][0], 0.85f + 0.1f*sinf(timer*0.08f + k), rfs[k][1], 0.1f,0.2f,0.1f, RGB(60,160,60)); }
+        if (rstage == 2) for (k = 0; k < 8; k++) if (rbulb[k]) {
+            box(rbs[k][0], 0.3f + 0.1f*sinf(timer*0.08f + k), rbs[k][1], 0.4f,0.5f,0.4f, RGB(255,245,140));
+            box(rbs[k][0], 0.1f + 0.1f*sinf(timer*0.08f + k), rbs[k][1], 0.25f,0.2f,0.25f, RGB(120,120,130)); }
+        for (k = 0; k < 4; k++) {                                   /* lamparas de las esquinas */
+            box(rsock[k][0], 0, rsock[k][1], 0.3f,3.5f,0.3f, RGB(110,110,120));
+            box(rsock[k][0], 3.5f, rsock[k][1], 0.8f,0.8f,0.8f, rlit[k] ? RGB(255,245,140) : RGB(60,60,70));
+            if (rlit[k]) box(rsock[k][0], 3.3f, rsock[k][1], 1.3f,0.2f,1.3f, RGB(255,250,200));
         }
-        box(0,0,21.9f, 3,3.4f,0.3f, rcub >= 5 ? RGB(60,200,90) : RGB(200,50,50));
-        if (rlleva && !escondido) box(px, py + 2.4f, pz, 0.6f,0.6f,0.6f, rcol[rlleva - 1]);
+        for (k = 0; k < 6; k++) {
+            box(rcl[k][0],0,rcl[k][1], 1.6f,2.8f,1.8f, RGB(150,90,200));
+            box(rcl[k][0] + (rcl[k][0] > 0 ? -0.82f : 0.82f),0.3f,rcl[k][1], 0.05f,2.2f,0.1f, RGB(60,30,90));
+        }
+        box(0,0,35, 3,3.4f,0.3f, rstage >= 3 ? RGB(60,200,90) : RGB(200,50,50));
+        if (rlleva && !escondido) {
+            unsigned int cc = rltipo == 1 ? rcol[(rlleva - 1)%7] : rltipo == 2 ? RGB(230,60,60) : RGB(255,245,140);
+            box(px, py + 2.4f, pz, 0.6f,0.6f,0.6f, cc);
+        }
+        if (rcaja) {                                                /* tu caja portatil */
+            box(px, py, pz, 1.5f,1.6f,1.5f, RGB(175,130,80));
+            box(px, py + 1.6f, pz, 1.5f,0.08f,0.5f, RGB(150,105,60));
+            box(px, py + 1.0f, pz - 0.76f, 0.5f,0.08f,0.02f, RGB(30,20,10));
+        }
         {   /* Largo */
             const Actor *a = &bot[0];
             float fx = sinf(a->face), fz = cosf(a->face), rx = fz, rz = -fx, bob = 0.1f*sinf(timer*0.15f);
@@ -4889,8 +5177,8 @@ static const char *guia[20][4] = {
   { "NOCHE EN LA MANSION", "Junta 4 fusibles. CIRCULO: linterna.", "CUADRADO: armario. La Sombra te caza.", "La Estatua se mueve si no la miras." },
   { "ESCAPA DE LA PRISION", "Bruno el guardia te persigue.", "Salta la lava y las barras rojas.", "Llega a la puerta verde del final." },
   { "COLINAS SONRIENTES", "Junta 6 frascos y ve al portal", "del centro. CIRCULO: correr.", "Las Pelusas te cazan. No pares." },
-  { "ALMACEN ARCOIRIS", "Lleva 5 cubos a la Caja y sal.", "CIRCULO: correr. El Ciego te oye!", "Largo te ve. Rapido: saltalo." },
-  { "TIENDA SIN FIN", "Dia: comida y cartones. SELECT: caja", "Noche: empleados. Escondite o fuerte.", "Juguetes al sur. Sobrevive 5 noches." } };
+  { "ALMACEN ARCOIRIS", "Etapas: cubos, comida y focos.", "SELECT: esconderte en una caja.", "CIRCULO corre: el Ciego te oye." },
+  { "TIENDA SIN FIN", "Comida y bebida (se reponen Lun/Vie).", "CUAD: agarrar. R girar, L+R eje, TRI lanzar", "SELECT: silbato. Sobrevive 7 noches." } };
 
 /* dibujito de cada juego, 34x19 */
 static void miniatura(int j, int x, int y)
@@ -5164,20 +5452,28 @@ static void hud(void)
     }
     if (scene == ESCAPE && pz > 100) cartel(0, 11, 141, "SALIDA");
     if (scene == TIENDA) {
-        for (i = 0; i < 14; i++) if (tcomida[i] && dist2(px, pz, tcom[i][0], tcom[i][1]) < 8) cartel(tcom[i][0], 1.8f, tcom[i][1], "Comida");
-        for (i = 0; i < 6; i++) if (dist2(px, pz, tref[i][0], tref[i][1]) < 5) cartel(tref[i][0], 3.2f, tref[i][1], "Escondite");
-        for (i = 0; i < 16; i++) if (tcar[i] && dist2(px, pz, tcart[i][0], tcart[i][1]) < 8) cartel(tcart[i][0], 1.8f, tcart[i][1], "Carton");
-        {
-            static const char *nt[3] = { "Cubo de colores", "Piramix", "Peluche" };
-            for (i = 0; i < 3; i++) if (ttoy[i] && dist2(px, pz, -8.0f + i*8, -46) < 10) cartel(-8.0f + i*8, 3.4f, -46, nt[i]);
+        int ci = (int)floorf((px + 15)/30), cj = (int)floorf((pz + 15)/30), i2, j2, k;
+        for (i2 = ci - 1; i2 <= ci + 1; i2++) for (j2 = cj - 1; j2 <= cj + 1; j2++) for (k = 0; k < 3; k++) {
+            float x, z; int ty;
+            if (titem(i2, j2, k, &x, &z, &ty) && dist2(px, pz, x, z) < 8) cartel(x, 1.8f, z, ty ? "Bebida" : "Comida");
         }
+        if (tcar >= 0) { float hx, hy, hz; thold(&hx, &hy, &hz); cartel(hx, hy + 3.2f, hz, tmn[tcar]); }
         if (dist2(px, pz, 0, -46) < 30) cartel(0, 5, -46, "JUGUETES");
+        if (twh > 0) {
+            cartel(bot[6].x, 3.4f, bot[6].z, "Amigo");
+            cartel(thx, 3.4f, thz, "Tu base");
+        }
     }
     if (scene == RAINBOW) {
-        for (i = 0; i < 8; i++) if (rcon[i] && dist2(px, pz, msx[i][0], msx[i][1]) < 6) cartel(msx[i][0], 1.8f, msx[i][1], "Cubo");
-        for (i = 0; i < 4; i++) if (dist2(px, pz, mclx[i][0], mclx[i][1]) < 5) cartel(mclx[i][0], 3.2f, mclx[i][1], "Armario");
-        cartel(0, 2.2f, 3, "CAJA");
-        if (rcub >= 5 && dist2(px, pz, 0, 21.9f) < 14) cartel(0, 4, 21.9f, "SALIDA");
+        if (rstage == 0) for (i = 0; i < 10; i++) if (rcon[i] && dist2(px, pz, rcs[i][0], rcs[i][1]) < 7) cartel(rcs[i][0], 1.8f, rcs[i][1], "Cubo");
+        if (rstage == 1) for (i = 0; i < 10; i++) if (rfood[i] && dist2(px, pz, rfs[i][0], rfs[i][1]) < 7) cartel(rfs[i][0], 1.8f, rfs[i][1], "Comida");
+        if (rstage == 2) {
+            for (i = 0; i < 8; i++) if (rbulb[i] && dist2(px, pz, rbs[i][0], rbs[i][1]) < 7) cartel(rbs[i][0], 1.8f, rbs[i][1], "Foco");
+            for (i = 0; i < 4; i++) if (!rlit[i] && dist2(px, pz, rsock[i][0], rsock[i][1]) < 14) cartel(rsock[i][0], 4.8f, rsock[i][1], "Lampara");
+        }
+        for (i = 0; i < 6; i++) if (dist2(px, pz, rcl[i][0], rcl[i][1]) < 5) cartel(rcl[i][0], 3.2f, rcl[i][1], "Armario");
+        cartel(0, 2.4f, 4, "CAJA");
+        if (rstage >= 3 && dist2(px, pz, 0, 35) < 18) cartel(0, 4, 35, "SALIDA");
     }
     if (scene == COLINAS) {
         for (i = 0; i < 6; i++) if (jon[i] && dist2(px, pz, jx[i][0], jx[i][1]) < 9) cartel(jx[i][0], 2, jx[i][1], "Frasco");
@@ -5230,8 +5526,13 @@ static void hud(void)
     }
     if (scene == PUERTAS) snprintf(t, sizeof t, "Puerta %d/50  Record %d", puerta, record_puertas);
     if (scene == MANSION) snprintf(t, sizeof t, "Fusibles %d/4  Bateria %d%%  Linterna %s", mfus, mbat, mluz ? "ON" : "off");
-    if (scene == TIENDA) snprintf(t, sizeof t, "Noche %d/5 %s %ds Hambre %d Vida %d", tnoche, tfase ? "NOCHE" : "dia", ((tfase ? TNOCHE : TDIA) - ttick)/60, (int)thung, hp);
-    if (scene == RAINBOW) snprintf(t, sizeof t, "Cubos %d/5  Llevas: %s  Aguante %d", rcub, rlleva ? "SI" : "no", (int)rstam);
+    if (scene == TIENDA) snprintf(t, sizeof t, "%s %d/7 %s %ds H%d S%d E%d", tdias[(tnoche - 1)%7], tnoche, tfase ? "NOCHE" : "dia", ((tfase ? TNOCHE : TDIA) - ttick)/60, (int)thung, (int)tsed, (int)tstam);
+    if (scene == RAINBOW) {
+        static const char *rn[3] = { "Cubos", "Comida", "Focos" };
+        if (rstage >= 3) snprintf(t, sizeof t, "Todo listo! Sal por la puerta norte");
+        else snprintf(t, sizeof t, "Etapa %d/3 %s %d/%d  Aguante %d%s", rstage + 1, rn[rstage],
+                      rstage == 0 ? rcub : rstage == 1 ? rfd : rfoc, rstage == 2 ? 4 : 5, (int)rstam, rcaja ? " [CAJA]" : "");
+    }
     if (scene == COLINAS) snprintf(t, sizeof t, "Frascos %d/6  Aguante %d", jfr, (int)jstam);
     if (scene == ESCAPE) snprintf(t, sizeof t, "Checkpoint %d/4  Atrapado %d  Bruno a %dm", eck, ecatch, (int)dist2(px, pz, bot[0].x, bot[0].z));
     if (scene == ZOMBIES) {
@@ -5246,8 +5547,15 @@ static void hud(void)
     }
     text(1, 2, blanco, t);
     if (scene == TIENDA) {
-        snprintf(t, sizeof t, "Cajas: %d  (SELECT: poner/quitar)  Puestas: %d", tmano, ncaj);
+        if (tcar >= 0) snprintf(t, sizeof t, "Vida %d  Llevas %s  Eje %c  Giro %d", hp, tmn[tcar], "YXZ"[tcax], tcyw*45);
+        else snprintf(t, sizeof t, "Vida %d  Objetos puestos %d", hp, nplc);
         text(1, 3, blanco, t);
+        if (twh > 0) {
+            snprintf(t, sizeof t, "Amigo %c %dm", tfl(bot[6].x - px, bot[6].z - pz), (int)dist2(px, pz, bot[6].x, bot[6].z));
+            text(1, 5, RGB(120,255,120), t);
+            snprintf(t, sizeof t, "Tu base %c %dm", tfl(thx - px, thz - pz), (int)dist2(px, pz, thx, thz));
+            text(1, 6, RGB(255,230,120), t);
+        }
     }
     if (scene == CARCEL && bando == 0) {
         snprintf(t, sizeof t, "Plan: Tarjeta %s  Cizalla %s", llave ? "SI" : "no", cizalla ? "SI" : "no");
@@ -5266,7 +5574,7 @@ static void hud(void)
     if (scene == TORRES || scene == ESPADAS) text(1, 30, blanco, "SELECT: arma  CUADRADO: atacar");
     if (scene == ZOMBIES) text(1, 30, blanco, "CUADRADO: disparar  CIRCULO: recargar");
     if (scene == TIENDA) {
-        text(1, 30, blanco, "CIRC: correr  CUAD: escondite  SEL: caja");
+        text(1, 30, blanco, "CUAD:agarrar R:girar L+R:eje TRI:lanzar SEL:silbar");
         if (tfase && (bot[0].hp == 2 || bot[1].hp == 2 || bot[2].hp == 2 || bot[3].hp == 2 || bot[4].hp == 2 || bot[5].hp == 2)) {
             int pul = 3 + (timer/8)%3;
             rect(0, 0, 480, pul, RGB(170,0,0)); rect(0, 272 - pul, 480, pul, RGB(170,0,0));
@@ -5274,7 +5582,7 @@ static void hud(void)
         }
     }
     if (scene == RAINBOW) {
-        text(1, 30, blanco, "CIRCULO: correr  CUADRADO: armario");
+        text(1, 30, blanco, "CIRC: correr  CUAD: armario  SEL: caja");
         if (bot[0].hp || bot[1].hp == 2) {
             int pul = 3 + (timer/8)%3;
             rect(0, 0, 480, pul, RGB(170,0,0)); rect(0, 272 - pul, 480, pul, RGB(170,0,0));
