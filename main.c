@@ -93,11 +93,11 @@ static int eck, ecatch;
 /* tienda sin fin (infinita) */
 #define TDIA (45*60)
 #define TNOCHE (40*60)
-static int tnoche, tfase, ttick, tci, tcj, tsel, tinv[5], nplc, tplt[60], ttoy[3], ngone, ncons, tgone[320][3], tcons[320][3], twh, tfollow;
-static float thung, tsed, tstam, ttx[6], ttz[6], tlx[6], tlz[6], tplx[60], tplz[60], thx, thz, ftx, ftz;
-static const float tmw[5] = { 2, 2.4f, 3.2f, 1.4f, 3 }, tmh[5] = { 2, 1.1f, 1.3f, 2.6f, 0.9f }, tmd[5] = { 2, 1.6f, 1.4f, 3, 2 };
-static const unsigned int tmc[5] = { RGB(175,130,80), RGB(140,95,55), RGB(60,110,170), RGB(150,100,60), RGB(200,70,70) };
-static const char *tmn[5] = { "Caja", "Mesa", "Sofa", "Librero", "Cama" };
+static int tnoche, tfase, ttick, tci, tcj, nplc, tplt[120], tpyw[120], tppi[120], tpro[120], ngone, ncons, tgone[320][3], tcons[320][3], twh, tfollow, tcar, tcyw, tcpi, tcro, tcax, tfon, tfty, tfyw, tfpi, tfro, tfn;
+static float thung, tsed, tstam, ttx[6], ttz[6], tlx[6], tlz[6], tplx[120], tply[120], tplz[120], thx, thz, ftx, ftz, tcy, tfx, tfy, tfz, tfvx, tfvy, tfvz;
+static const float tmw[8] = { 2, 2.4f, 3.2f, 1.4f, 3, 1.4f, 1.8f, 1.6f }, tmh[8] = { 2, 1.1f, 1.3f, 2.6f, 0.9f, 1.4f, 1.8f, 1.6f }, tmd[8] = { 2, 1.6f, 1.4f, 3, 2, 1.4f, 1.8f, 1.2f };
+static const unsigned int tmc[8] = { RGB(175,130,80), RGB(140,95,55), RGB(60,110,170), RGB(150,100,60), RGB(200,70,70), RGB(25,25,25), RGB(250,220,40), RGB(225,60,70) };
+static const char *tmn[8] = { "Caja", "Mesa", "Sofa", "Librero", "Cama", "Cubo de colores", "Piramix", "Peluche" };
 static const char *tdias[7] = { "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo" };
 static const unsigned int tcols[4] = { RGB(40,90,190), RGB(190,80,60), RGB(60,150,90), RGB(150,90,190) };
 /* almacen arcoiris */
@@ -2003,7 +2003,7 @@ static const Block m_arco[] = { {0.00f,-1,0.00f, 73.60f,1,73.60f, RGB(235,235,24
     {-22.40f,0,22.40f, 2.50f,1,1.50f, RGB(250,215,80)},
     {12.80f,0,3.20f, 2.00f,1,3.00f, RGB(250,215,80)},
     {-19.20f,0,0.00f, 1.50f,1,3.00f, RGB(250,215,80)} };
-static Block tbloq[480];
+static Block tbloq[900];
 static int ntbloq;
 static const Block m_noche[] = { {0,-1,0, 36,1,36, RGB(35,50,40)},
     /* cabana oeste */
@@ -2238,7 +2238,7 @@ static int tcell(int i, int j)
     if (i == 0 && j == -2) return 7;
     return (int)(thash(i, j, 0) % 6);
 }
-static int tnp(int t) { return t == 2 ? 3 : t == 3 ? 4 : t == 4 ? 3 : 2; }
+static int tnp(int t) { return t == 2 ? 3 : t == 3 ? 6 : t == 4 ? 3 : 2; }
 static int tpieza(int i, int j, int k, float *x, float *z, int *tp)
 {
     int t = tcell(i, j), m;
@@ -2250,7 +2250,7 @@ static int tpieza(int i, int j, int k, float *x, float *z, int *tp)
     else if (t == 3 || t == 4 || t == 7) { *x = cx + r1*11; *z = cz + r2*11; }
     else if (r2 > 0) { *x = cx + r1*11; *z = cz + ((k&1) ? 13.5f : -13.5f); }
     else { *z = cz + r1*11; *x = cx + ((k&1) ? 13.5f : -13.5f); }
-    *tp = (int)(thash(i, j, 100 + k) % 5);
+    *tp = (int)(thash(i, j, 100 + k) % 8);
     return 1;
 }
 static int titem(int i, int j, int k, float *x, float *z, int *ty)
@@ -2266,9 +2266,36 @@ static int titem(int i, int j, int k, float *x, float *z, int *ty)
 }
 static int tadd(int n, float x, float y, float z, float w, float h, float d, unsigned int c)
 {
-    if (n >= 470) return n;
+    if (n >= 880) return n;
     tbloq[n].x = x; tbloq[n].y = y; tbloq[n].z = z; tbloq[n].w = w; tbloq[n].h = h; tbloq[n].d = d; tbloq[n].color = c;
     return n + 1;
+}
+static void tdim(int tp, int yw, int pi, int ro, float *w, float *h, float *d, int *q)
+{
+    float W = tmw[tp], H = tmh[tp], D = tmd[tp], t;
+    if (ro & 1) { t = W; W = H; H = t; }
+    if (pi == 2) { t = H; H = D; D = t; }
+    *q = ((yw + 1) >> 1) & 3;
+    if (yw & 1) { t = W > D ? W : D; W = D = t; }
+    else if (*q & 1) { t = W; W = D; D = t; }
+    *w = W; *h = H; *d = D;
+}
+static int tobj(int n, float x, float y, float z, int tp, int yw, int pi, int ro)
+{
+    float w, h, d, len, rh;
+    int q, s;
+    tdim(tp, yw, pi, ro, &w, &h, &d, &q);
+    if (pi != 1) return tadd(n, x, y, z, w, h, d, tmc[tp]);
+    len = (q & 1) ? w : d; rh = len*0.6f;
+    for (s = 0; s < 5; s++) {                                   /* rampa: 5 escalones */
+        float f = (s + 0.5f)/5 - 0.5f, hh = rh*(s + 1)/5, sl = len/5, sx = x, sz = z, sw = w, sd = d;
+        if (q == 0) { sz = z + f*len; sd = sl; }
+        else if (q == 2) { sz = z - f*len; sd = sl; }
+        else if (q == 1) { sx = x + f*len; sw = sl; }
+        else { sx = x - f*len; sw = sl; }
+        n = tadd(n, sx, y, sz, sw, hh, sd, tmc[tp]);
+    }
+    return n;
 }
 static int tcelda(int i, int j, int n)
 {
@@ -2290,7 +2317,7 @@ static int tcelda(int i, int j, int n)
         n = tadd(n, -8, 0, -46, 3, 1, 3, RGB(230,200,150)); n = tadd(n, 0, 0, -46, 3, 1, 3, RGB(230,200,150)); n = tadd(n, 8, 0, -46, 3, 1, 3, RGB(230,200,150));
     }
     for (k = 0; k < tnp(t); k++)
-        if (tpieza(i, j, k, &x, &z, &tp)) n = tadd(n, x, 0, z, tmw[tp], tmh[tp], tmd[tp], tmc[tp]);
+        if (tpieza(i, j, k, &x, &z, &tp)) n = tobj(n, x, 0, z, tp, 0, 0, 0);
     return n;
 }
 static void tienda_mapa(void)
@@ -2299,7 +2326,7 @@ static void tienda_mapa(void)
     tci = ci; tcj = cj;
     n = tadd(n, ci*30.0f, -1, cj*30.0f, 220, 1, 220, RGB(205,195,175));
     for (i = ci - 2; i <= ci + 2; i++) for (j = cj - 2; j <= cj + 2; j++) n = tcelda(i, j, n);
-    for (k = 0; k < nplc; k++) n = tadd(n, tplx[k], 0, tplz[k], tmw[tplt[k]], tmh[tplt[k]], tmd[tplt[k]], tmc[tplt[k]]);
+    for (k = 0; k < nplc; k++) n = tobj(n, tplx[k], tply[k], tplz[k], tplt[k], tpyw[k], tppi[k], tpro[k]);
     ntbloq = n;
 }
 static void tanillo(void)                                   /* empleados en anillo alrededor */
@@ -2440,9 +2467,9 @@ static void go(int s)
     if (s == TIENDA) {
         int k;
         tnoche = 1; tfase = 0; ttick = 0; thung = tsed = tstam = 100; hp = 100; nplc = 0; ngone = ncons = 0;
-        for (k = 0; k < 5; k++) tinv[k] = 0;
-        tinv[0] = 3; tsel = 0; twh = tfollow = 0; thx = 0; thz = -6;
-        for (k = 0; k < 3; k++) ttoy[k] = 1;
+        tcar = -1; tfon = 0; tcax = 0; tcy = 0.5f; twh = tfollow = 0; thx = 0; thz = -6;
+        for (k = 0; k < 3; k++) { tplx[k] = -8.0f + k*8; tply[k] = 1.0f; tplz[k] = -46; tplt[k] = 5 + k; tpyw[k] = tppi[k] = tpro[k] = 0; }
+        nplc = 3;
         px = 0; pz = -6; tienda_mapa();
         for (k = 0; k < 20 && suelo(px, pz) > 0.3f; k++) pz += 2;
         tanillo();
@@ -3421,7 +3448,16 @@ static char tfl(float dx, float dz)
     return r > 0 ? '>' : '<';
 }
 
-static void tienda(int accion, unsigned int pressed)
+static void thold(float *hx, float *hy, float *hz)
+{
+    float w, h, d, dd;
+    int q;
+    tdim(tcar, tcyw, tcpi, tcro, &w, &h, &d, &q);
+    dd = 1.8f + 0.5f*(w > d ? w : d);
+    *hx = px + sinf(face)*dd; *hz = pz + cosf(face)*dd; *hy = py + tcy;
+}
+
+static void tienda(unsigned int held, unsigned int pressed)
 {
     int i, j, k, n = tnoche + 2, ci, cj;
     Actor *fr = &bot[6];
@@ -3441,7 +3477,6 @@ static void tienda(int accion, unsigned int pressed)
         int dia;
         if (tnoche >= 7) { fin(1, "Sobreviviste una semana en la tienda!"); return; }
         tnoche++; tfase = 0; ttick = 0; snd(S_GANA);
-        for (i = 0; i < 3; i++) ttoy[i] = 1;
         tanillo();
         for (i = 0; i < 6; i++) bot[i].hp = 0;
         dia = (tnoche - 1) % 7;
@@ -3464,40 +3499,88 @@ static void tienda(int accion, unsigned int pressed)
             snd(S_CURA);
         }
     }
-    for (i = 0; i < 3; i++)                                     /* seccion de juguetes */
-        if (ttoy[i] && dist2(px, pz, -8.0f + i*8, -43.5f) < 2.2f) {
-            ttoy[i] = 0; snd(S_DING);
-            if (i == 0) { tstam = 100; thung += 15; if (thung > 100) thung = 100; say("Cubo de colores: aguante al maximo"); }
-            else if (i == 1) { tinv[0] += 5; say("Piramix: +5 cajas"); }
-            else { hp += 30; if (hp > 100) hp = 100; say("Peluche: +30 vida"); }
+    if (pressed & PSP_CTRL_SELECT) { twh = 300; tfollow = 600; snd(S_VIENTO); say("Silbaste! Tu amigo viene"); }
+    /* CUADRADO: agarrar (mantener). Soltar: queda fijo, incluso en el aire */
+    if (tcar < 0 && !tfon && (pressed & PSP_CTRL_SQUARE)) {
+        float fx = px + sinf(face)*2.6f, fz = pz + cosf(face)*2.6f, best = 1e9f, w, h, d, x, z, dd;
+        int bkind = 0, bi = 0, bj = 0, bk = 0, btp = 0, tp, q;
+        for (i = ci - 1; i <= ci + 1; i++) for (j = cj - 1; j <= cj + 1; j++)
+            for (k = 0; k < 6; k++)
+                if (tpieza(i, j, k, &x, &z, &tp)) {
+                    tdim(tp, 0, 0, 0, &w, &h, &d, &q);
+                    dd = dist2(fx, fz, x, z);
+                    if (fabsf(fx - x) < w/2 + 1.2f && fabsf(fz - z) < d/2 + 1.2f && dd < best && py < h + 0.5f) { best = dd; bkind = 1; bi = i; bj = j; bk = k; btp = tp; }
+                }
+        for (k = 0; k < nplc; k++) {
+            tdim(tplt[k], tpyw[k], tppi[k], tpro[k], &w, &h, &d, &q);
+            dd = dist2(fx, fz, tplx[k], tplz[k]);
+            if (fabsf(fx - tplx[k]) < w/2 + 1.2f && fabsf(fz - tplz[k]) < d/2 + 1.2f && dd < best && tply[k] < py + 3.5f && tply[k] + h > py - 0.5f) { best = dd; bkind = 2; bk = k; }
         }
-    /* silbato: llama a tu amigo y marca el camino */
-    if (accion) { twh = 300; tfollow = 600; snd(S_VIENTO); say("Silbaste! Tu amigo viene"); }
-    if (pressed & PSP_CTRL_TRIANGLE) { tsel = (tsel + 1) % 5; snprintf(msg, sizeof msg, "Mueble: %s (tienes %d)", tmn[tsel], tinv[tsel]); }
-    if (pressed & PSP_CTRL_SELECT) {                            /* recoger o poner muebles */
-        float fx = px + sinf(face)*2.8f, fz = pz + cosf(face)*2.8f;
-        int hecho = 0;
-        for (i = ci - 1; i <= ci + 1 && !hecho; i++) for (j = cj - 1; j <= cj + 1 && !hecho; j++)
-            for (k = 0; k < 5; k++) {
-                float x, z; int tp;
-                if (tpieza(i, j, k, &x, &z, &tp) && fabsf(fx - x) < tmw[tp]/2 + 0.8f && fabsf(fz - z) < tmd[tp]/2 + 0.8f) {
-                    if (ngone < 320) { tgone[ngone][0] = i; tgone[ngone][1] = j; tgone[ngone][2] = k; ngone++; }
-                    tinv[tp]++; tsel = tp; hecho = 1; break;
-                }
-            }
-        if (!hecho)
-            for (k = 0; k < nplc; k++)
-                if (fabsf(fx - tplx[k]) < tmw[tplt[k]]/2 + 0.8f && fabsf(fz - tplz[k]) < tmd[tplt[k]]/2 + 0.8f) {
-                    tinv[tplt[k]]++; tsel = tplt[k];
-                    nplc--; tplx[k] = tplx[nplc]; tplz[k] = tplz[nplc]; tplt[k] = tplt[nplc]; hecho = 1; break;
-                }
-        if (hecho) { snd(S_TOMA); snprintf(msg, sizeof msg, "Recogiste: %s (tienes %d)", tmn[tsel], tinv[tsel]); tienda_mapa(); }
-        else if (tinv[tsel] <= 0) snprintf(msg, sizeof msg, "No tienes %s (TRIANGULO: cambiar)", tmn[tsel]);
-        else if (nplc >= 60) say("Limite de muebles puestos (60)");
-        else if (suelo(fx, fz) > 0.3f || (fabsf(fx - px) < tmw[tsel]/2 + 0.6f && fabsf(fz - pz) < tmd[tsel]/2 + 0.6f)) say("No puedes poner eso ahi");
+        if (bkind == 1 && ngone >= 320) say("No puedes mover mas objetos sueltos");
+        else if (bkind == 0) say("Nada para agarrar: apunta a un objeto");
         else {
-            tplx[nplc] = fx; tplz[nplc] = fz; tplt[nplc] = tsel; nplc++; tinv[tsel]--; thx = fx; thz = fz;
-            tienda_mapa(); snd(S_TOMA); snprintf(msg, sizeof msg, "Pusiste: %s (quedan %d)", tmn[tsel], tinv[tsel]);
+            if (bkind == 1) {
+                tgone[ngone][0] = bi; tgone[ngone][1] = bj; tgone[ngone][2] = bk; ngone++;
+                tcar = btp; tcyw = tcpi = tcro = 0;
+            } else {
+                tcar = tplt[bk]; tcyw = tpyw[bk]; tcpi = tppi[bk]; tcro = tpro[bk];
+                nplc--; tplx[bk] = tplx[nplc]; tply[bk] = tply[nplc]; tplz[bk] = tplz[nplc];
+                tplt[bk] = tplt[nplc]; tpyw[bk] = tpyw[nplc]; tppi[bk] = tppi[nplc]; tpro[bk] = tpro[nplc];
+            }
+            tcy = 0.5f; tcax = 0; tienda_mapa(); snd(S_TOMA);
+            snprintf(msg, sizeof msg, "%s: R girar, L+R eje, arriba/abajo altura", tmn[tcar]);
+        }
+    }
+    if (tcar >= 0) {
+        float hx, hy, hz, w, h, d;
+        int q;
+        if ((held & PSP_CTRL_UP) && tcy < 6) tcy += 0.08f;
+        if ((held & PSP_CTRL_DOWN) && tcy > 0) tcy -= 0.08f;
+        if (tcy < 0) tcy = 0;
+        if ((pressed & PSP_CTRL_RTRIGGER) && !(held & PSP_CTRL_LTRIGGER)) {
+            if (tcax == 0) tcyw = (tcyw + 1) & 7;
+            else if (tcax == 1) tcpi = (tcpi + 1) % 3;
+            else tcro ^= 1;
+            snd(S_CLICK);
+        }
+        if ((pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && (held & PSP_CTRL_LTRIGGER) && (held & PSP_CTRL_RTRIGGER)) {
+            tcax = (tcax + 1) % 3; snd(S_CLICK);
+            say(tcax == 0 ? "Eje Y: giro horizontal (paredes)" : tcax == 1 ? "Eje X: inclinar (rampas)" : "Eje Z: de costado");
+        }
+        if (pressed & PSP_CTRL_TRIANGLE) {                      /* lanzar */
+            thold(&hx, &hy, &hz);
+            tfon = 1; tfn = 0; tfx = hx; tfy = hy + 0.4f; tfz = hz;
+            tfvx = sinf(face)*0.45f; tfvz = cosf(face)*0.45f; tfvy = 0.2f;
+            tfty = tcar; tfyw = tcyw; tfpi = tcpi; tfro = tcro; tcar = -1; snd(S_ESPADA);
+        } else if (!(held & PSP_CTRL_SQUARE)) {                 /* soltar */
+            int tr;
+            thold(&hx, &hy, &hz);
+            tdim(tcar, tcyw, tcpi, tcro, &w, &h, &d, &q);
+            if (nplc >= 120) say("Limite de objetos puestos (120)");
+            else {
+                for (tr = 0; tr < 8; tr++) {
+                    if (fabsf(hx - px) < w/2 + 0.5f && fabsf(hz - pz) < d/2 + 0.5f && hy < py + 1.8f && hy + h > py) { hx += sinf(face)*0.7f; hz += cosf(face)*0.7f; }
+                    else break;
+                }
+                tplx[nplc] = hx; tply[nplc] = hy; tplz[nplc] = hz; tplt[nplc] = tcar;
+                tpyw[nplc] = tcyw; tppi[nplc] = tcpi; tpro[nplc] = tcro; nplc++;
+                thx = hx; thz = hz; tcar = -1; tienda_mapa(); snd(S_TOMA);
+            }
+        }
+    }
+    if (tfon) {                                                 /* objeto volando */
+        float nx = tfx + tfvx, nz = tfz + tfvz, sf;
+        tfvy -= 0.012f;
+        if (suelo(nx, nz) > tfy + 0.3f) { tfvx = tfvz = 0; } else { tfx = nx; tfz = nz; }
+        tfy += tfvy; tfn++;
+        sf = suelo(tfx, tfz); if (sf < -50) sf = 0;
+        if ((tfy <= sf && tfvy < 0) || tfn > 300) {
+            tfon = 0;
+            if (nplc < 120) {
+                tplx[nplc] = tfx; tply[nplc] = sf; tplz[nplc] = tfz; tplt[nplc] = tfty;
+                tpyw[nplc] = tfyw; tppi[nplc] = tfpi; tpro[nplc] = tfro; nplc++;
+                thx = tfx; thz = tfz; tienda_mapa(); snd(S_TOMA);
+            }
         }
     }
     /* tu amigo */
@@ -4092,12 +4175,12 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     if (scene == VILLA && enauto) { auto_villa(pad, pressed); return; }
 
     /* camara: cruceta o L/R para girar, arriba/abajo inclina, TRIANGULO zoom */
-    if (b & (PSP_CTRL_LTRIGGER | PSP_CTRL_LEFT)) camYaw += 0.05f;
-    if (b & (PSP_CTRL_RTRIGGER | PSP_CTRL_RIGHT)) camYaw -= 0.05f;
-    if ((b & PSP_CTRL_UP) && camPitch < 1.3f) camPitch += 0.03f;
-    if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f) camPitch -= 0.03f;
+    if ((b & PSP_CTRL_LEFT) || ((b & PSP_CTRL_LTRIGGER) && !(scene == TIENDA && tcar >= 0))) camYaw += 0.05f;
+    if ((b & PSP_CTRL_RIGHT) || ((b & PSP_CTRL_RTRIGGER) && !(scene == TIENDA && tcar >= 0))) camYaw -= 0.05f;
+    if ((b & PSP_CTRL_UP) && camPitch < 1.3f && !(scene == TIENDA && tcar >= 0)) camPitch += 0.03f;
+    if ((b & PSP_CTRL_DOWN) && camPitch > 0.05f && !(scene == TIENDA && tcar >= 0)) camPitch -= 0.03f;
     if ((pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && (b & PSP_CTRL_LTRIGGER) && (b & PSP_CTRL_RTRIGGER)
-        && scene != EDITOR && scene != CARRERA) {
+        && scene != EDITOR && scene != CARRERA && !(scene == TIENDA && tcar >= 0)) {
         fp ^= 1; camYaw = face; snd(S_CLICK); say(fp ? "Primera persona (L+R: salir)" : "Tercera persona");
     }
     if ((pressed & PSP_CTRL_TRIANGLE) && scene != ABANDONADO && scene != VILLA && scene != TIENDA) camDist = camDist >= 17 ? 5 : camDist + 4;
@@ -4186,7 +4269,7 @@ static void update(SceCtrlData *pad, unsigned int pressed)
     case ESCAPE: escape_prision(); break;
     case COLINAS: colinas(); break;
     case RAINBOW: rainbow((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
-    case TIENDA: tienda((pressed & PSP_CTRL_SQUARE) != 0, pressed); break;
+    case TIENDA: tienda(b, pressed); break;
     case LOBBY:
         for (i = 0; i < 20; i++) {
             const Block *k = &m_lobby[i+1];
@@ -4406,6 +4489,31 @@ static void dibujar_editor(void)
         }
         if (cy_) box(x, 0.04f, z, 1.8f,0.02f,1.8f, RGB(40,40,40));   /* sombra */
     }
+}
+
+static void tdeco(int tp, float x, float y, float z, int yw, int pi, int ro)
+{
+    int a, b, c;
+    if (yw || pi || ro) return;
+    if (tp == 5) {
+        for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) for (c = -1; c <= 1; c++)
+            box(x + a*0.5f, y + 0.24f + (b + 1)*0.46f, z + c*0.5f, 0.46f, 0.46f, 0.46f, rcol[(a*3 + b*2 + c + 9)%6]);
+    } else if (tp == 6) {
+        box(x, y, z, 1.84f, 0.46f, 1.84f, RGB(235,60,60)); box(x, y + 0.46f, z, 1.84f, 0.46f, 1.84f, RGB(250,220,40));
+        box(x, y + 0.92f, z, 1.84f, 0.46f, 1.84f, RGB(60,190,70)); box(x, y + 1.38f, z, 1.84f, 0.42f, 1.84f, RGB(50,150,240));
+    } else if (tp == 7) {
+        float fz = z + 0.6f;
+        box(x, y + 0.1f, fz, 0.9f, 0.7f, 0.06f, RGB(250,210,200));
+        box(x - 0.35f, y + 0.95f, fz, 0.38f, 0.38f, 0.07f, RGB(255,255,255)); box(x + 0.35f, y + 0.95f, fz, 0.38f, 0.38f, 0.07f, RGB(255,255,255));
+        box(x - 0.35f, y + 1.0f, fz + 0.04f, 0.16f, 0.16f, 0.06f, RGB(0,0,0)); box(x + 0.35f, y + 1.0f, fz + 0.04f, 0.16f, 0.16f, 0.06f, RGB(0,0,0));
+        box(x, y + 0.7f, fz + 0.08f, 0.4f, 0.25f, 0.25f, RGB(250,170,40));
+    }
+}
+static void tdibuja(int tp, float x, float y, float z, int yw, int pi, int ro)
+{
+    int n0 = ntbloq, n1 = tobj(n0, x, y, z, tp, yw, pi, ro), k;
+    for (k = n0; k < n1; k++) box(tbloq[k].x, tbloq[k].y, tbloq[k].z, tbloq[k].w, tbloq[k].h, tbloq[k].d, tbloq[k].color);
+    tdeco(tp, x, y, z, yw, pi, ro);
 }
 
 static void draw(void)
@@ -4716,26 +4824,13 @@ static void draw(void)
                 }
             }
         }
-        if (ttoy[0]) {                                              /* cubo de colores */
-            int c2, b2, e2;
-            box(-8, 1.0f, -46, 1.35f,1.35f,1.35f, RGB(10,10,10));
-            for (c2 = -1; c2 <= 1; c2++) for (b2 = -1; b2 <= 1; b2++) for (e2 = -1; e2 <= 1; e2++)
-                box(-8 + c2*0.46f, 1.47f + b2*0.46f, -46 + e2*0.46f, 0.42f,0.42f,0.42f, rcol[((c2+1)*3 + (b2+1)*2 + (e2+1) + 5)%6]);
+        for (i2 = ci - 1; i2 <= ci + 1; i2++) for (j2 = cj - 1; j2 <= cj + 1; j2++) for (k = 0; k < 6; k++) {
+            float lx, lz; int lt;
+            if (tpieza(i2, j2, k, &lx, &lz, &lt)) tdeco(lt, lx, 0, lz, 0, 0, 0);
         }
-        if (ttoy[1]) {                                              /* piramix */
-            box(0, 1.0f, -46, 1.8f,0.45f,1.8f, RGB(235,60,60)); box(0, 1.45f, -46, 1.3f,0.45f,1.3f, RGB(250,220,40));
-            box(0, 1.9f, -46, 0.8f,0.45f,0.8f, RGB(60,190,70)); box(0, 2.35f, -46, 0.4f,0.4f,0.4f, RGB(50,150,240));
-        }
-        if (ttoy[2]) {                                              /* peluche de pajarito rojo */
-            box(8, 1.0f, -46, 1.2f,1.0f,1.0f, RGB(225,60,70)); box(8, 1.9f, -46, 1.0f,0.8f,0.9f, RGB(225,60,70));
-            box(8, 1.1f, -45.5f, 0.8f,0.6f,0.05f, RGB(250,210,200));
-            box(7.65f, 2.15f, -45.52f, 0.28f,0.28f,0.08f, RGB(255,255,255)); box(8.35f, 2.15f, -45.52f, 0.28f,0.28f,0.08f, RGB(255,255,255));
-            box(7.68f, 2.18f, -45.46f, 0.12f,0.12f,0.06f, RGB(0,0,0)); box(8.32f, 2.18f, -45.46f, 0.12f,0.12f,0.06f, RGB(0,0,0));
-            box(8, 1.95f, -45.55f, 0.3f,0.2f,0.3f, RGB(250,170,40));
-            box(8, 1.6f, -45.5f, 0.5f,0.18f,0.08f, RGB(60,120,230));
-            box(7.3f, 1.2f, -46, 0.25f,0.6f,0.6f, RGB(200,45,55)); box(8.7f, 1.2f, -46, 0.25f,0.6f,0.6f, RGB(200,45,55));
-            box(7.7f, 1.0f, -45.7f, 0.3f,0.1f,0.4f, RGB(250,170,40)); box(8.3f, 1.0f, -45.7f, 0.3f,0.1f,0.4f, RGB(250,170,40));
-        }
+        for (k = 0; k < nplc; k++) tdeco(tplt[k], tplx[k], tply[k], tplz[k], tpyw[k], tppi[k], tpro[k]);
+        if (tcar >= 0) { float hx, hy, hz; thold(&hx, &hy, &hz); tdibuja(tcar, hx, hy, hz, tcyw, tcpi, tcro); }
+        if (tfon) tdibuja(tfty, tfx, tfy, tfz, tfyw, tfpi, tfro);
         {
             int n = tnoche + 2;
             if (n > 6) n = 6;
@@ -5083,7 +5178,7 @@ static const char *guia[20][4] = {
   { "ESCAPA DE LA PRISION", "Bruno el guardia te persigue.", "Salta la lava y las barras rojas.", "Llega a la puerta verde del final." },
   { "COLINAS SONRIENTES", "Junta 6 frascos y ve al portal", "del centro. CIRCULO: correr.", "Las Pelusas te cazan. No pares." },
   { "ALMACEN ARCOIRIS", "Etapas: cubos, comida y focos.", "SELECT: esconderte en una caja.", "CIRCULO corre: el Ciego te oye." },
-  { "TIENDA SIN FIN", "Comida y bebida (se reponen Lun/Vie).", "SELECT: recoger/poner muebles. TRI: tipo", "CUADRADO: silbato. Sobrevive 7 noches." } };
+  { "TIENDA SIN FIN", "Comida y bebida (se reponen Lun/Vie).", "CUAD: agarrar. R girar, L+R eje, TRI lanzar", "SELECT: silbato. Sobrevive 7 noches." } };
 
 /* dibujito de cada juego, 34x19 */
 static void miniatura(int j, int x, int y)
@@ -5362,10 +5457,7 @@ static void hud(void)
             float x, z; int ty;
             if (titem(i2, j2, k, &x, &z, &ty) && dist2(px, pz, x, z) < 8) cartel(x, 1.8f, z, ty ? "Bebida" : "Comida");
         }
-        {
-            static const char *nt[3] = { "Cubo de colores", "Piramix", "Peluche" };
-            for (i = 0; i < 3; i++) if (ttoy[i] && dist2(px, pz, -8.0f + i*8, -46) < 10) cartel(-8.0f + i*8, 3.4f, -46, nt[i]);
-        }
+        if (tcar >= 0) { float hx, hy, hz; thold(&hx, &hy, &hz); cartel(hx, hy + 3.2f, hz, tmn[tcar]); }
         if (dist2(px, pz, 0, -46) < 30) cartel(0, 5, -46, "JUGUETES");
         if (twh > 0) {
             cartel(bot[6].x, 3.4f, bot[6].z, "Amigo");
@@ -5455,7 +5547,8 @@ static void hud(void)
     }
     text(1, 2, blanco, t);
     if (scene == TIENDA) {
-        snprintf(t, sizeof t, "Vida %d  Mueble: %s x%d  Puestos %d", hp, tmn[tsel], tinv[tsel], nplc);
+        if (tcar >= 0) snprintf(t, sizeof t, "Vida %d  Llevas %s  Eje %c  Giro %d", hp, tmn[tcar], "YXZ"[tcax], tcyw*45);
+        else snprintf(t, sizeof t, "Vida %d  Objetos puestos %d", hp, nplc);
         text(1, 3, blanco, t);
         if (twh > 0) {
             snprintf(t, sizeof t, "Amigo %c %dm", tfl(bot[6].x - px, bot[6].z - pz), (int)dist2(px, pz, bot[6].x, bot[6].z));
@@ -5481,7 +5574,7 @@ static void hud(void)
     if (scene == TORRES || scene == ESPADAS) text(1, 30, blanco, "SELECT: arma  CUADRADO: atacar");
     if (scene == ZOMBIES) text(1, 30, blanco, "CUADRADO: disparar  CIRCULO: recargar");
     if (scene == TIENDA) {
-        text(1, 30, blanco, "CUAD: silbato  SEL: mueble  TRI: tipo  CIRC: correr");
+        text(1, 30, blanco, "CUAD:agarrar R:girar L+R:eje TRI:lanzar SEL:silbar");
         if (tfase && (bot[0].hp == 2 || bot[1].hp == 2 || bot[2].hp == 2 || bot[3].hp == 2 || bot[4].hp == 2 || bot[5].hp == 2)) {
             int pul = 3 + (timer/8)%3;
             rect(0, 0, 480, pul, RGB(170,0,0)); rect(0, 272 - pul, 480, pul, RGB(170,0,0));
