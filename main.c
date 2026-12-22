@@ -97,7 +97,7 @@ static int eck, ecatch;
 static int tnoche, tfase, ttick, tci, tcj, nplc, tplt[120], tpyw[120], tppi[120], tpro[120], ngone, ncons, tgone[320][3], tcons[320][3], twh, tfollow, tcar, tcyw, tcpi, tcro, tcax, tfon, tfty, tfyw, tfpi, tfro, tfn;
 static float thung, tsed, tstam, ttx[6], ttz[6], tlx[6], tlz[6], tplx[120], tply[120], tplz[120], thx, thz, ftx, ftz, tcy, tfx, tfy, tfz, tfvx, tfvy, tfvz;
 static const float tmw[8] = { 2, 2.4f, 3.2f, 1.4f, 3, 1.4f, 1.8f, 1.6f }, tmh[8] = { 2, 1.1f, 1.3f, 2.6f, 0.9f, 1.4f, 1.8f, 1.6f }, tmd[8] = { 2, 1.6f, 1.4f, 3, 2, 1.4f, 1.8f, 1.2f };
-static const unsigned int tmc[8] = { RGB(175,130,80), RGB(140,95,55), RGB(60,110,170), RGB(150,100,60), RGB(200,70,70), RGB(25,25,25), RGB(250,220,40), RGB(225,60,70) };
+static const unsigned int tmc[8] = { RGB(175,130,80), RGB(140,95,55), RGB(60,110,170), RGB(150,100,60), RGB(200,70,70), RGB(25,25,25), RGB(15,15,15), RGB(225,60,70) };
 static const char *tmn[8] = { "Caja", "Mesa", "Sofa", "Librero", "Cama", "Cubo de colores", "Piramix", "Peluche" };
 static const char *tdias[7] = { "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo" };
 static const unsigned int tcols[4] = { RGB(40,90,190), RGB(190,80,60), RGB(60,150,90), RGB(150,90,190) };
@@ -2288,6 +2288,10 @@ static int tobj(int n, float x, float y, float z, int tp, int yw, int pi, int ro
 {
     float w, h, d, len, rh;
     int q, s;
+    if (tp == 6) {                                              /* piramix: piramide escalonada, siempre derecha */
+        for (s = 0; s < 6; s++) n = tadd(n, x, y + s*0.3f, z, 1.8f - 0.3f*s, 0.3f, 1.8f - 0.3f*s, tmc[6]);
+        return n;
+    }
     tdim(tp, yw, pi, ro, &w, &h, &d, &q);
     if (pi != 1) return tadd(n, x, y, z, w, h, d, tmc[tp]);
     len = (q & 1) ? w : d; rh = len*0.6f;
@@ -4498,13 +4502,22 @@ static void dibujar_editor(void)
 static void tdeco(int tp, float x, float y, float z, int yw, int pi, int ro)
 {
     int a, b, c;
+    if (tp == 6) {                                              /* caras: rojo, azul, amarillo, verde */
+        static const unsigned int cc[4] = { RGB(230,40,40), RGB(40,90,230), RGB(250,220,40), RGB(40,190,70) };
+        int q = ((yw + 1) >> 1) & 3, l;
+        for (l = 0; l < 6; l++) {
+            float w = 1.8f - 0.3f*l, hy = y + l*0.3f + 0.02f, pw = w - 0.12f;
+            box(x, hy, z + w/2 + 0.01f, pw, 0.26f, 0.04f, cc[q]);
+            box(x + w/2 + 0.01f, hy, z, 0.04f, 0.26f, pw, cc[(1 + q)&3]);
+            box(x, hy, z - w/2 - 0.01f, pw, 0.26f, 0.04f, cc[(2 + q)&3]);
+            box(x - w/2 - 0.01f, hy, z, 0.04f, 0.26f, pw, cc[(3 + q)&3]);
+        }
+        return;
+    }
     if (yw || pi || ro) return;
     if (tp == 5) {
         for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) for (c = -1; c <= 1; c++)
             box(x + a*0.5f, y + 0.24f + (b + 1)*0.46f, z + c*0.5f, 0.46f, 0.46f, 0.46f, rcol[(a*3 + b*2 + c + 9)%6]);
-    } else if (tp == 6) {
-        box(x, y, z, 1.84f, 0.46f, 1.84f, RGB(235,60,60)); box(x, y + 0.46f, z, 1.84f, 0.46f, 1.84f, RGB(250,220,40));
-        box(x, y + 0.92f, z, 1.84f, 0.46f, 1.84f, RGB(60,190,70)); box(x, y + 1.38f, z, 1.84f, 0.42f, 1.84f, RGB(50,150,240));
     } else if (tp == 7) {
         float fz = z + 0.6f;
         box(x, y + 0.1f, fz, 0.9f, 0.7f, 0.06f, RGB(250,210,200));
